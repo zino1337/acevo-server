@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <link rel="stylesheet" href="/static/discord-settings.css" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AC EVO Server Dashboard</title>
@@ -20,32 +21,38 @@
     <script type="module" src="/static/app.js"></script>
   </head>
   <body>
-    <header class="topbar">
-      <h1>AC EVO Server Dashboard</h1>
-      <div class="topbar-statuses">
-        <span id="status-chip" class="status-chip unknown">
-          <span class="status-dot"></span><span id="status-text">…</span>
-        </span>
-        <button id="config-priority" class="config-priority hidden" type="button" aria-live="polite">
-          <span id="config-priority-icon" class="config-priority-icon" aria-hidden="true">⇄</span>
-          <span class="config-priority-prefix">Config:</span>
-          <strong id="config-priority-value">ENV</strong>
-        </button>
-      </div>
-      <span class="spacer"></span>
-      <div class="controls">
-        <div class="primary-controls">
-          <md-filled-tonal-button id="btn-start">Start</md-filled-tonal-button>
-          <md-outlined-button id="btn-stop">Stop</md-outlined-button>
-          <md-outlined-button id="btn-restart">Restart</md-outlined-button>
-          <md-outlined-button id="btn-save">Save</md-outlined-button>
-          <md-filled-button id="btn-save-apply">Save &amp; Apply</md-filled-button>
-          <label class="theme-toggle">
-            <md-icon>dark_mode</md-icon>
-            <md-switch id="theme-switch" aria-label="Dark mode"></md-switch>
-          </label>
+    <header class="dashboard-header">
+      <div class="topbar">
+        <h1>AC EVO Server Dashboard</h1>
+        <div class="topbar-statuses">
+          <span id="status-chip" class="status-chip unknown">
+            <span class="status-dot"></span><span id="status-text">…</span>
+          </span>
+          <button id="config-priority" class="config-priority hidden" type="button" aria-live="polite">
+            <span id="config-priority-icon" class="config-priority-icon" aria-hidden="true">⇄</span>
+            <span class="config-priority-prefix">Config:</span>
+            <strong id="config-priority-value">ENV</strong>
+          </button>
+        </div>
+        <span class="spacer"></span>
+        <div class="controls">
+          <div class="primary-controls">
+            <md-filled-tonal-button id="btn-start">Start</md-filled-tonal-button>
+            <md-outlined-button id="btn-stop">Stop</md-outlined-button>
+            <md-outlined-button id="btn-restart">Restart</md-outlined-button>
+            <md-outlined-button id="btn-game-update" disabled
+              ><span class="update-spinner" aria-hidden="true"></span>Update</md-outlined-button
+            >
+            <md-outlined-button id="btn-save" disabled>Save</md-outlined-button>
+            <md-filled-button id="btn-save-apply" disabled>Save &amp; Apply</md-filled-button>
+            <label class="theme-toggle">
+              <md-icon>dark_mode</md-icon>
+              <md-switch id="theme-switch" aria-label="Dark mode"></md-switch>
+            </label>
+          </div>
         </div>
       </div>
+      <p id="update-message" role="status" hidden></p>
     </header>
 
     <nav class="tabbar" aria-label="Dashboard sections">
@@ -56,6 +63,11 @@
         <md-primary-tab id="tab-logs">Logs</md-primary-tab>
         <md-primary-tab id="tab-profiles">Profiles</md-primary-tab>
       </md-tabs>
+      <div id="session-time-format" role="radiogroup" aria-labelledby="session-time-label">
+        <span id="session-time-label">Session times</span>
+        <label><input type="radio" name="session-time-unit" value="sec" checked />sec</label>
+        <label><input type="radio" name="session-time-unit" value="min:sec" />min:sec</label>
+      </div>
     </nav>
 
     <main id="config-view" class="layout">
@@ -67,6 +79,7 @@
         <div class="card" data-mobile-section="advanced">
           <h2>Advanced</h2>
           <div id="advanced-fields" class="field-grid"></div>
+          <md-outlined-button id="discord-settings">Discord settings</md-outlined-button>
           <div class="cars-meta">Config file: <span id="config-path">—</span></div>
         </div>
       </section>

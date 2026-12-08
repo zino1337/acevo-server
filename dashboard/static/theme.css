@@ -97,10 +97,13 @@ body {
 }
 
 /* Top app bar */
-.topbar {
+.dashboard-header {
   position: sticky;
   top: 0;
   z-index: 10;
+}
+
+.topbar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -143,6 +146,11 @@ body {
 }
 
 .tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
   padding: 0 20px;
   background: var(--md-sys-color-surface);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -150,9 +158,87 @@ body {
 
 .tabbar md-tabs {
   max-width: 620px;
+  flex: 1 1 34rem;
+  min-width: 0;
+}
+
+#session-time-format {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.875rem;
+}
+
+#session-time-label {
+  margin-right: 10px;
+}
+
+#session-time-format label {
+  position: relative;
+  padding: 7px 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 20px 0 0 20px;
+}
+
+#session-time-format label:last-child {
+  border-left: 0;
+  border-radius: 0 20px 20px 0;
+}
+
+#session-time-format input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+#session-time-format label:has(:checked) {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+#session-time-format label:has(:focus-visible) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 /* Status chip */
+.update-spinner {
+  display: none;
+}
+#btn-game-update.updating .update-spinner {
+  display: inline-block;
+  vertical-align: -0.15em;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.35em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: update-spin 0.8s linear infinite;
+}
+@keyframes update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #btn-game-update.updating .update-spinner {
+    animation: none;
+  }
+}
+#update-message {
+  margin: 0;
+  padding: 8px 20px;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 0.875rem;
+}
+
 .status-chip {
   display: inline-flex;
   align-items: center;
@@ -242,6 +328,11 @@ body {
     justify-content: flex-end;
     width: 100%;
     gap: 8px;
+  }
+
+  .primary-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .topbar-statuses {
@@ -1155,16 +1246,23 @@ md-outlined-select {
 
   #btn-start,
   #btn-stop,
-  #btn-restart {
+  #btn-restart,
+  #btn-game-update,
+  #btn-save-apply {
     grid-column: span 2;
   }
 
   #btn-save {
-    grid-column: span 2;
+    grid-column: span 1;
   }
 
+  #btn-save,
+  #btn-game-update,
   #btn-save-apply {
-    grid-column: span 3;
+    --md-outlined-button-leading-space: 4px;
+    --md-outlined-button-trailing-space: 4px;
+    --md-filled-button-leading-space: 4px;
+    --md-filled-button-trailing-space: 4px;
   }
 
   .theme-toggle {

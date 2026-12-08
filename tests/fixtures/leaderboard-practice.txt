@@ -1,0 +1,135 @@
+[2026-12-08 12:42:01.615] [gameplay] [info] loading season Practice
+[2026-12-08 12:42:01.617] [server] [info] Start Server Test server
+[2026-12-08 12:42:01.716] [gameplay] [info] TimeAttackRemote Practice created
+[2026-12-08 12:42:01.716] [server] [info] Season Definition
+[2026-12-08 12:42:01.716] [server] [info] {
+[2026-12-08 12:42:01.716] [server] [info]  "name": "Test server",
+[2026-12-08 12:42:01.716] [server] [info]  "gamemode_type": "GameModeType_PRACTICE",
+[2026-12-08 12:42:01.716] [server] [info]  "event_map": {
+[2026-12-08 12:42:01.716] [server] [info]   "0": {
+[2026-12-08 12:42:01.716] [server] [info]    "session_map": {
+[2026-12-08 12:42:01.716] [server] [info]     "0": {
+[2026-12-08 12:42:01.716] [server] [info]      "name": "Practice",
+[2026-12-08 12:42:01.716] [server] [info]      "scene": {
+[2026-12-08 12:42:01.716] [server] [info]       "track_content_data": {
+[2026-12-08 12:42:01.716] [server] [info]        "name": "Suzuka"
+[2026-12-08 12:42:01.716] [server] [info]       },
+[2026-12-08 12:42:01.716] [server] [info]       "track_layout_name": "East"
+[2026-12-08 12:42:01.716] [server] [info]      }
+[2026-12-08 12:42:01.716] [server] [info]     }
+[2026-12-08 12:42:01.716] [server] [info]    }
+[2026-12-08 12:42:01.716] [server] [info]   }
+[2026-12-08 12:42:01.716] [server] [info]  },
+[2026-12-08 12:42:01.716] [server] [info]  "season_cache": {
+[2026-12-08 12:42:01.716] [server] [info]   "current_session_id": 0,
+[2026-12-08 12:42:01.716] [server] [info]   "current_event_id": 0
+[2026-12-08 12:42:01.716] [server] [info]  }
+[2026-12-08 12:42:01.716] [server] [info] }
+[2026-12-08 12:45:18.578] [gameplay] [info] 10001 connected (true) on car ks_ktm_x_bow_gt2, with new carId 000000000000000a-0000000000000014
+[2026-12-08 12:45:18.578] [server] [info] connecting gamecar 000000000000000a-0000000000000014 (Example Driver | 10001)
+[2026-12-08 12:47:56.009] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 01:02.454
+[2026-12-08 12:47:56.012] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 1
+  data: 62454
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 13962
+      splits: 17751
+      splits: 30741
+      laptime_ms: 62454
+      session_timestamp: 152683
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    best_personal_lap {
+      splits: 13962
+      splits: 17751
+      splits: 30741
+      laptime_ms: 62454
+      session_timestamp: 152683
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    last_finish_line_time: 152683
+    current_flags: 2
+    last_split_timestamp: 152683
+  }
+  is_connected: true
+  car_number: 17
+}
+
+[2026-12-08 12:48:09.355] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 1
+  data: 62454
+  car_state {
+    current_splits: 13341
+    last_lap {
+      splits: 13962
+      splits: 17751
+      splits: 30741
+      laptime_ms: 62454
+      session_timestamp: 152683
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    best_personal_lap {
+      splits: 13962
+      splits: 17751
+      splits: 30741
+      laptime_ms: 62454
+      session_timestamp: 152683
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    last_finish_line_time: 152683
+    current_flags: 2
+    last_split_timestamp: 166026
+  }
+  is_connected: true
+  car_number: 17
+}
+
+[2026-12-08 12:48:52.907] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 00:56.898
+[2026-12-08 12:48:52.911] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 2
+  data: 62454
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 13341
+      splits: 17334
+      splits: 26223
+      laptime_ms: 56898
+      session_timestamp: 209581
+      flags: 1
+      lap_snowflake_id: 10001
+    }
+    best_personal_lap {
+      splits: 13962
+      splits: 17751
+      splits: 30741
+      laptime_ms: 62454
+      session_timestamp: 152683
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    last_finish_line_time: 209581
+    current_flags: 2
+    last_split_timestamp: 209581
+  }
+  is_connected: true
+  car_number: 17
+}

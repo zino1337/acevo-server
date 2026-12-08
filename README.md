@@ -7,7 +7,7 @@
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/zino1337/acevo-server)
 
 <p align="center">
-  <img src="docs/dashboard-light-dark.png" alt="AC EVO Server web dashboard Configuration tab" width="960" />
+  <img src="docs/dashboard-light-dark.png" alt="Server dashboard in light and dark mode." width="960" />
 </p>
 
 Highly customizable Assetto Corsa Evo Dedicated Server running on Linux via Proton.<br/>
@@ -18,6 +18,7 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
+- Leaderboard with optional Discord track record announcements
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -61,7 +62,7 @@ The Steam volume keeps SteamCMD login state so Steam Guard is not required on ev
 | `/root/.local/share/Steam`   | SteamCMD cache and login state                                              |
 | `/data/server_launcher.json` | Optional official Windows launcher config loaded via `SERVER_LAUNCHER_JSON` |
 
-Environment variables have priority by default. **Save** alone does not change that priority. **Save & Apply** activates
+Environment variables have priority by default. Save alone does not change that priority. Save & Apply activates
 Dashboard priority, so saved `server_launcher.json` values override conflicting dashboard-managed variables. Operational
 settings such as Steam credentials, dashboard auth, update controls, and paths always remain ENV-based. When both sources
 exist, the header shows the active priority and lets you switch back without deleting either configuration.
@@ -73,36 +74,50 @@ official file is imported without the Dashboard extension, the switch is kept Of
 
 `SERVER_TCP_PORT` and `SERVER_UDP_PORT` can be changed, but both must use the same port value or clients cannot connect.
 
-| Port   | Protocol | Default | Purpose           |
-| ------ | -------- | ------- | ----------------- |
-| `9700` | TCP      | yes     | Server TCP port   |
-| `9700` | UDP      | yes     | Server UDP port   |
-| `8080` | TCP      | yes     | HTTP/listing port |
-| `8090` | TCP      | yes     | Web dashboard     |
+| Port   | Protocol | Default | Purpose              |
+| ------ | -------- | ------- | -------------------- |
+| `9700` | TCP      | yes     | Server TCP port      |
+| `9700` | UDP      | yes     | Server UDP port      |
+| `8080` | TCP      | yes     | HTTP/listing port    |
+| `8090` | TCP      | yes     | Web dashboard        |
+| `8091` | TCP      | no      | Practice leaderboard |
 
 ## Web Dashboard
 
-Just open **`http://<host>:8090`** in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
+Just open `http://<host>:8090` in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
 
 From the dashboard you can:
 
 - Configure server and event settings visually — server name, ports, passwords, cars, track, weather etc.
-- Install and remove `.kspkg` car mods from the **Mods** tab
+- Install and remove `.kspkg` car mods from the Mods tab
 - Start/Stop/Restart the server
+- Click Update to install the latest game server version from Steam
 - Watch live logs
 
-> **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+> Windows: start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+
+## Leaderboard
+
+Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open `http://<host>:8091` to see the leaderboard.
+You can filter by driver name, track and car. New best times appear live and stay on the leaderboard after a server restart.
+
+<a href="docs/leaderboard.png"><img src="docs/leaderboard.png" alt="Practice leaderboard with driver, track and car filters. Open the full-size preview." width="480" /></a>
+
+The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
+Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.
+To post new track records to Discord, open Discord settings in the dashboard or the leaderboard admin view and paste your channel's webhook URL.
+Turn off “Announce first record” to post only when a driver beats an existing time.
 
 ## Mod Support
 
 AC EVO supports modded cars in multiplayer. Every driver needs exactly the same mod file as the server; otherwise, AC
 EVO rejects the connection.
 
-1. Open **Mods**, upload a `.kspkg` file, and click **Install**. Car variants are detected automatically.
-2. Open the **Configuration** tab, select the newly added car, and click **Save & Apply**.
+1. Open Mods, upload a `.kspkg` file, and click Install. Car variants are detected automatically.
+2. Open the Configuration tab, select the newly added car, and click Save & Apply.
 3. Every driver must install the exact same `.kspkg` locally at `%USERPROFILE%\Saved Games\ACE\mods` before joining.
 
-If an upload is interrupted, select the same file again within 24 hours and click **Install** to resume it.
+If an upload is interrupted, select the same file again within 24 hours and click Install to resume it.
 
 Without the dashboard, stop the server and copy `.kspkg` files to `./volumes/data/mods` (`/data/mods` inside the
 container).
@@ -133,9 +148,14 @@ Set or adjust in `.env` or in the docker compose file.
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                |
 | `DASHBOARD_PORT`                                 | `8090`                         | integer | Port the web dashboard listens on.                                                                             |
 | `DASHBOARD_USER`                                 | `admin`                        | string  | Web dashboard Basic Auth username.                                                                             |
+| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for leaderboard moderation and Discord settings. Leave empty to disable admin access.                 |
+| `LEADERBOARD_DISCORD_WEBHOOK_URL`                | empty                          | string  | Optional Discord webhook for track records. A URL saved in Discord settings takes priority.                    |
+| `LEADERBOARD_PASSWORD`                           | empty                          | string  | Password to view the leaderboard.                                                                              |
+| `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Uncomment the port mapping in your Compose file to enable access.                            |
+| `LEADERBOARD_USER`                               | `viewer`                       | string  | Username for password-protected leaderboard access.                                                            |
 | `PGID`                                           | `0`                            | integer | Group ID used for mounted volume ownership.                                                                    |
 | `PUID`                                           | `0`                            | integer | User ID used for mounted volume ownership.                                                                     |
-| `SERVER_LAUNCHER_JSON`                           | `/data/server_launcher.json`   | path    | Optional official tool config. ENV has priority by default; Dashboard **Save & Apply** can switch precedence.  |
+| `SERVER_LAUNCHER_JSON`                           | `/data/server_launcher.json`   | path    | Optional official tool config. ENV has priority by default; Dashboard Save & Apply can switch precedence.      |
 | `SERVER_ADMIN_PASSWORD`                          | empty                          | string  | Admin password.                                                                                                |
 | `SERVER_CYCLE_ENABLED`                           | `true`                         | boolean | Enables session/event cycling when supported by the server.                                                    |
 | `SERVER_DRIVER_PASSWORD`                         | empty                          | string  | Driver password.                                                                                               |
@@ -146,7 +166,7 @@ Set or adjust in `.env` or in the docker compose file.
 | `SERVER_NAME`                                    | `AC EVO Nordschleife Trackday` | string  | Public server name.                                                                                            |
 | `SERVER_RESULTS_POST_URL`                        | empty                          | string  | Experimental native result POST endpoint; include auth as query params if needed.                              |
 | `SERVER_RESULTS_PATH`                            | empty                          | path    | Local results output folder passed to the server.                                                              |
-| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | Spectator password.                                                                                            |
+| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | In-game spectator password. The leaderboard uses `LEADERBOARD_PASSWORD`.                                       |
 | `SERVER_TCP_PORT`                                | `9700`                         | integer | TCP listener port.                                                                                             |
 | `SERVER_TYPE`                                    | `Ranked`                       | enum    | Server type: `Ranked` or `Unranked`.                                                                           |
 | `SERVER_TUNING_TYPE`                             | `TuningAllowed`                | enum    | Tuning filter: `TuningAllowed` or `TuningDenied`.                                                              |
@@ -234,7 +254,7 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 
 | Name                                                          | Description                                                     | Score |
 | ------------------------------------------------------------- | --------------------------------------------------------------- | ----- |
-| `all`                                                         | **[ All Cars ]**                                                | -     |
+| `all`                                                         | [ All Cars ]                                                    | -     |
 | `Abarth_695_Biposto`                                          | Abarth 695 Biposto - Standard                                   | 10.2  |
 | `Alfa_Romeo_75_Turbo_Evoluzione`                              | Alfa Romeo 75 Turbo Evoluzione - Standard                       | 8.0   |
 | `Alfa_Romeo_Giulia_GTAm`                                      | Alfa Romeo Giulia GTAm - Standard                               | 12.8  |

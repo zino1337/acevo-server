@@ -710,7 +710,7 @@ class FrontendStaticTests(unittest.TestCase):
         self.assertIn("Mandatory pitstop (timed races over 20 minutes)", source)
         self.assertIn("Mandatory pitstop requires refuelling", source)
         self.assertIn("Mandatory pitstop requires tyre change", source)
-        self.assertIn("Mandatory pitstop window [sec]", source)
+        self.assertIn('label: "Mandatory pitstop window"', source)
         self.assertIn("const mandatoryEligible = timedRace && Number(s.length_sec) > 1200", source)
         self.assertIn("{ disabled: !mandatoryEligible }", source)
         self.assertIn("{ disabled: !mandatoryEnabled }", source)
@@ -901,6 +901,23 @@ class HttpIntegrationTests(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 body = json.loads(resp.read())
             self.assertIn("cars", body)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_update_endpoints_use_dashboard_auth_and_require_a_verified_update(self):
+        httpd, port = self.make("test")
+        try:
+            for route in ("/api/server/update/check", "/api/server/update"):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    self.post(port, route, {})
+                self.assertEqual(ctx.exception.code, 401)
+                ctx.exception.close()
+            with patch.object(server_control, "_update", {"state": "unknown"}):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    self.post(port, "/api/server/update", {}, auth="admin:test")
+                self.assertEqual(ctx.exception.code, 409)
+                ctx.exception.close()
         finally:
             httpd.shutdown()
             httpd.server_close()

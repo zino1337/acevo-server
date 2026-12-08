@@ -3,6 +3,7 @@
 // saved config, renders the form, validates live, and drives the server via the API.
 
 import "./vendor/material-web.js";
+import { bindDiscordSettings } from "./discord-settings.js";
 import {
   MOD_UPLOAD_PROXY_LIMIT_MESSAGE,
   carPerformanceLabel,
@@ -10,11 +11,13 @@ import {
   deselectCarsInCategory,
   formatLapDelta,
   formatLapTime,
+  formatSessionTime,
   liveCarDisplayName,
   matchesCarSearch,
   matchesCategoryFilters,
   matchesPiFilter,
   parseMobileSectionState,
+  parseSessionTime,
   preferredCarCategory,
   preferredTrack,
   resumableUploadError,
@@ -24,8 +27,8 @@ import {
 } from "./dashboard_logic.mjs";
 
 const api = {
-  async get(path) {
-    const res = await fetch(path, { headers: { Accept: "application/json" } });
+  async get(path, options) {
+    const res = await fetch(path, { headers: { Accept: "application/json" }, ...options });
     return res.json();
   },
   async post(path, body) {
@@ -61,6 +64,8 @@ let logTailTimer = null;
 let liveTimer = null;
 let liveRequestPending = false;
 let activeView = "config";
+let sessionTimeFormat = "sec";
+let lastPreview = null;
 let activeConfigPath = "";
 let configSource = "env";
 let configSourceWarning = "";
@@ -188,6 +193,46 @@ function numberField(opts) {
   return textField({ ...opts, type: "number" });
 }
 
+function sessionTimeField({ label, value, min = 0, max, disabled, oninput, onchange }) {
+  let committed = value;
+  const field = textField({
+    label: `${label} [${sessionTimeFormat}]`,
+    value: formatSessionTime(value, sessionTimeFormat),
+    type: sessionTimeFormat === "sec" ? "number" : "text",
+    min,
+    max,
+    disabled,
+  });
+  field.addEventListener("input", () => {
+    const seconds = parseSessionTime(field.value, sessionTimeFormat);
+    field.toggleAttribute("error", seconds === null || seconds < min || (max != null && seconds > max));
+    if (field.error) {
+      field.errorText =
+        seconds === null
+          ? sessionTimeFormat === "sec"
+            ? "Enter whole seconds."
+            : "Use minutes or m:ss, e.g. 5 or 5:30."
+          : `Enter a time from ${formatSessionTime(min, sessionTimeFormat)} to ${formatSessionTime(max, sessionTimeFormat)}.`;
+      oninput(committed);
+      return;
+    }
+    oninput(seconds);
+  });
+  field.addEventListener("change", () => {
+    if (field.error) return;
+    const seconds = parseSessionTime(field.value, sessionTimeFormat);
+    if (seconds === null) return;
+    committed = seconds;
+    field.value = formatSessionTime(seconds, sessionTimeFormat);
+    onchange?.(seconds);
+  });
+  return field;
+}
+
+function invalidSessionTime() {
+  return byId("sessions-container").querySelector("md-outlined-text-field[error]");
+}
+
 function selectField({ label, value, options, onchange }) {
   const select = document.createElement("md-outlined-select");
   select.label = label;
@@ -261,7 +306,12 @@ function confirmDialog(message, headline = "Confirm", confirmLabel = "Confirm") 
     byId("confirm-message").textContent = message;
     byId("confirm-headline").textContent = headline;
     byId("confirm-ok").textContent = confirmLabel;
+    const cancel = (event) => {
+      event.preventDefault();
+      cleanup(false);
+    };
     const cleanup = (result) => {
+      dialog.removeEventListener("cancel", cancel);
       byId("confirm-ok").onclick = null;
       byId("confirm-cancel").onclick = null;
       dialog.close();
@@ -269,8 +319,33 @@ function confirmDialog(message, headline = "Confirm", confirmLabel = "Confirm") 
     };
     byId("confirm-ok").onclick = () => cleanup(true);
     byId("confirm-cancel").onclick = () => cleanup(false);
+    dialog.addEventListener("cancel", cancel);
     dialog.show();
   });
+}
+
+function connectedDriverCount(data) {
+  return Math.max(Number(data.players) || 0, Array.isArray(data.drivers) ? data.drivers.length : 0);
+}
+
+let checkingRestart = false;
+async function confirmRestart(message, headline, confirmLabel) {
+  if (checkingRestart) return false;
+  checkingRestart = true;
+  let notice = "Any connected drivers will be disconnected. ";
+  try {
+    const live = await api.get("/api/server/live", { cache: "no-store", signal: AbortSignal.timeout(1500) });
+    if (typeof live?.running === "boolean" && Number.isInteger(live.players) && Array.isArray(live.drivers)) {
+      const count = live.running ? connectedDriverCount(live) : 0;
+      notice = count ? `${count} ${count === 1 ? "driver" : "drivers"} will be disconnected. ` : "";
+    }
+  } catch {
+    // Keep the generic warning if the live count is unavailable.
+  } finally {
+    checkingRestart = false;
+  }
+  if (byId("confirm-dialog").open) return false;
+  return confirmDialog(notice + message, headline, confirmLabel);
 }
 
 function saveMobileSectionState() {
@@ -825,14 +900,13 @@ function sessionCard(key, title) {
       grid.append(numberField({ label: "Laps", value: s.laps, min: 1, oninput: (v) => set(s, "laps", +v) }));
     } else {
       grid.append(
-        numberField({
-          label: "Duration [sec]",
+        sessionTimeField({
+          label: "Duration",
           value: s.length_sec,
-          min: 0,
-          oninput: (v) => set(s, "length_sec", +v),
+          oninput: (v) => set(s, "length_sec", v),
           onchange: (v) => {
-            if (+v <= 1200) s.mandatory_pitstop_enabled = false;
-            if (+v > 0) s.mandatory_pitstop_window_seconds = Math.min(s.mandatory_pitstop_window_seconds, +v);
+            if (v <= 1200) s.mandatory_pitstop_enabled = false;
+            if (v > 0) s.mandatory_pitstop_window_seconds = Math.min(s.mandatory_pitstop_window_seconds, v);
             renderSessions();
             scheduleValidate();
           },
@@ -841,9 +915,7 @@ function sessionCard(key, title) {
     }
   } else {
     grid.append(
-      full(
-        numberField({ label: "Duration [sec]", value: s.length_sec, min: 0, oninput: (v) => set(s, "length_sec", +v) }),
-      ),
+      full(sessionTimeField({ label: "Duration", value: s.length_sec, oninput: (v) => set(s, "length_sec", v) })),
     );
   }
 
@@ -856,18 +928,16 @@ function sessionCard(key, title) {
       min: 1,
       oninput: (v) => set(s, "time_multiplier", +v),
     }),
-    numberField({
-      label: "Max wait to box [sec]",
+    sessionTimeField({
+      label: "Max wait to box",
       value: s.max_wait_to_box,
-      min: 0,
-      oninput: (v) => set(s, "max_wait_to_box", +v),
+      oninput: (v) => set(s, "max_wait_to_box", v),
     }),
     full(
-      numberField({
-        label: "Overtime wait next session [sec]",
+      sessionTimeField({
+        label: "Overtime wait next session",
         value: s.overtime_waiting_next_session,
-        min: 0,
-        oninput: (v) => set(s, "overtime_waiting_next_session", +v),
+        oninput: (v) => set(s, "overtime_waiting_next_session", v),
       }),
     ),
   );
@@ -878,17 +948,15 @@ function sessionCard(key, title) {
     if (!mandatoryEligible) s.mandatory_pitstop_enabled = false;
     const mandatoryEnabled = mandatoryEligible && !!s.mandatory_pitstop_enabled;
     grid.append(
-      numberField({
-        label: "Min waiting players [sec]",
+      sessionTimeField({
+        label: "Min waiting players",
         value: s.min_waiting_for_players,
-        min: 0,
-        oninput: (v) => set(s, "min_waiting_for_players", +v),
+        oninput: (v) => set(s, "min_waiting_for_players", v),
       }),
-      numberField({
-        label: "Max waiting players [sec]",
+      sessionTimeField({
+        label: "Max waiting players",
         value: s.max_waiting_for_players,
-        min: 0,
-        oninput: (v) => set(s, "max_waiting_for_players", +v),
+        oninput: (v) => set(s, "max_waiting_for_players", v),
       }),
       switchRow(
         "Mandatory pitstop (timed races over 20 minutes)",
@@ -913,16 +981,13 @@ function sessionCard(key, title) {
         { disabled: !mandatoryEnabled },
       ),
       full(
-        numberField({
-          label: "Mandatory pitstop window [sec]",
+        sessionTimeField({
+          label: "Mandatory pitstop window",
           value: s.mandatory_pitstop_window_seconds,
           min: 1,
           max: Math.max(1, Number(s.length_sec) || 1),
           disabled: !mandatoryEnabled,
-          oninput: (v) => {
-            s.mandatory_pitstop_window_seconds = Math.min(Math.max(+v || 1, 1), Number(s.length_sec));
-            scheduleValidate();
-          },
+          oninput: (v) => set(s, "mandatory_pitstop_window_seconds", v),
         }),
       ),
     );
@@ -953,6 +1018,7 @@ function renderAll() {
 }
 
 function renderPreview(result) {
+  lastPreview = result;
   const panel = byId("preview");
   panel.innerHTML = "";
   if (!result || result.error) {
@@ -987,9 +1053,12 @@ function renderPreview(result) {
   add("Grip", enumLabel(se.initial_grip));
   if (se.durations) {
     const d = se.durations;
-    const parts = isRace()
-      ? [`P ${d.practice}s`, `Q ${d.qualify}s`, `W ${d.warmup}s`, `R ${d.race}`]
-      : [`P ${d.practice}s`];
+    const duration = (s) => formatSessionTime(s, sessionTimeFormat) + (sessionTimeFormat === "sec" ? "s" : "");
+    const parts = [`P ${duration(d.practice)}`];
+    if (isRace()) {
+      const race = /LAPS/i.test(state.sessions.race.duration_type) ? `${d.race} laps` : duration(d.race);
+      parts.push(`Q ${duration(d.qualify)}`, `W ${duration(d.warmup)}`, `R ${race}`);
+    }
     add("Durations", parts.join(" · "));
   }
   panel.append(grid);
@@ -1080,6 +1149,13 @@ async function refreshCarCatalog() {
       car.internal_name,
       previous.get(car.internal_name) || { is_selected: false, ballast: 0, restrictor: 0 },
     );
+  }
+  // Adding or removing a mod updates the catalog itself. Keep existing unsaved selections.
+  if (savedForm !== null) {
+    const baseline = JSON.parse(savedForm);
+    const savedCars = new Map(baseline.cars.map((car) => [car.name, car]));
+    baseline.cars = buildForm().cars.map((car) => savedCars.get(car.name) || car);
+    savedForm = JSON.stringify(baseline);
   }
   if (!hadMods && META.cars.some((car) => car.is_mod)) carFilters.mods = true;
   carFilters.piMin = META.pi_min;
@@ -1432,11 +1508,13 @@ async function deleteMod(filename) {
 }
 
 function scheduleValidate() {
+  syncSaveButtons();
   clearTimeout(validateTimer);
   validateTimer = setTimeout(runValidate, 350);
 }
 
 async function runValidate() {
+  syncSaveButtons();
   try {
     const result = await api.post("/api/validate", { form: buildForm() });
     renderPreview(result);
@@ -1591,6 +1669,7 @@ async function reloadEffectiveConfig() {
   byId("config-path").textContent = cfg.config_path || "—";
   updateConfigSource(cfg);
   renderAll();
+  savedForm = JSON.stringify(buildForm());
   runValidate();
 }
 
@@ -1640,16 +1719,96 @@ function statusLabel(s) {
   );
 }
 
+let serverStatus = {};
+let submittingUpdate = false;
+let statusRequest = 0;
+let statusTimer;
+let savedForm = null;
+let saving = false;
+
+function updatingGame() {
+  return submittingUpdate || serverStatus.update?.state === "updating";
+}
+
+function syncSaveButtons() {
+  const invalid = !!invalidSessionTime();
+  byId("btn-profile-save").disabled = invalid;
+  const clean = invalid || saving || savedForm === null || JSON.stringify(buildForm()) === savedForm;
+  byId("btn-save").disabled = clean;
+  byId("btn-save-apply").disabled = clean || updatingGame();
+}
+
+function renderServerControls() {
+  const update = serverStatus.update || {};
+  const busy = updatingGame();
+  const button = byId("btn-game-update");
+  button.disabled = busy || update.state !== "available";
+  button.classList.toggle("updating", busy);
+  button.setAttribute("aria-busy", String(busy));
+  button.title = busy
+    ? "Updating the game server…"
+    : {
+        checking: "Checking Steam for updates.",
+        available: `Update the game server to Steam build ${update.latest}.`,
+        current: `Installed Steam build ${update.installed} is current.`,
+      }[update.state] || "Steam build could not be verified.";
+  const message = byId("update-message");
+  const error = busy ? "" : update.error || "";
+  message.hidden = !error;
+  if (message.textContent !== error) message.textContent = error;
+  byId("status-chip").className = "status-chip " + (serverStatus.state || "unknown");
+  byId("status-text").textContent = busy ? "Updating…" : statusLabel(serverStatus);
+  for (const id of ["btn-start", "btn-stop", "btn-restart"]) byId(id).disabled = busy;
+  syncSaveButtons();
+}
+
+async function doGameUpdate() {
+  const { running, update } = serverStatus;
+  if (updatingGame() || update?.state !== "available") return;
+  if (
+    running &&
+    !(await confirmRestart(
+      `Steam build ${update.installed} → ${update.latest}. The server will restart after the update.`,
+      "Update game server?",
+      "Update",
+    ))
+  )
+    return;
+  submittingUpdate = true;
+  renderServerControls();
+  try {
+    const result = await api.post("/api/server/update", { allow_stop: running });
+    if (result.ok) {
+      // Keep the spinner until a poll observes the outcome, even for very fast updates.
+      serverStatus = { ...serverStatus, update: { ...update, state: "updating" } };
+    } else {
+      toast(result.error || "Could not start the update.");
+    }
+  } catch {
+    toast("Could not reach the dashboard. Check the connection and try again.");
+  } finally {
+    submittingUpdate = false;
+    await refreshStatus();
+  }
+}
+
 async function refreshStatus() {
+  clearTimeout(statusTimer);
+  const request = ++statusRequest;
   try {
     const s = await api.get("/api/server/status");
-    const chip = byId("status-chip");
-    chip.className = "status-chip " + (s.state || "unknown");
-    byId("status-text").textContent = statusLabel(s);
+    if (request !== statusRequest) return;
+    if (serverStatus.update?.state === "updating" && s.update?.state === "current" && !s.update.error) {
+      toast("Game server updated.");
+    }
+    serverStatus = s;
     if (activeView === "mods" && MODS.running !== !!s.running) refreshMods();
   } catch {
-    byId("status-text").textContent = "Unknown";
+    if (request !== statusRequest) return;
+    serverStatus = serverStatus.update?.state === "updating" ? { update: serverStatus.update } : {};
   }
+  renderServerControls();
+  statusTimer = setTimeout(refreshStatus, updatingGame() ? 1000 : 6000);
 }
 
 async function doStart() {
@@ -1669,7 +1828,7 @@ async function doStop() {
 }
 
 async function doRestart() {
-  if (!(await confirmDialog("Restart to apply the config? Players will briefly disconnect.", "Restart server"))) return;
+  if (!(await confirmRestart("Restart the server?", "Restart server"))) return;
   const r = await api.post("/api/server/restart");
   toast(r.ok ? "Restarting…" : "Restart failed: " + (r.error || r.stderr || ""));
   refreshStatus();
@@ -1677,22 +1836,42 @@ async function doRestart() {
   refreshLiveSoon();
 }
 
-async function doSave() {
-  const r = await api.post("/api/save", { form: buildForm() });
-  if (r.error) {
-    toast("Save failed: " + r.error);
-  } else {
-    activeConfigPath = r.path || activeConfigPath;
+async function saveConfiguration(apply) {
+  if (saving || (apply && updatingGame())) return;
+  const snapshot = JSON.stringify(buildForm());
+  if (snapshot === savedForm) return;
+  saving = true;
+  syncSaveButtons();
+  try {
+    const form = JSON.parse(snapshot);
+    const result = apply ? await applyForm(form) : await api.post("/api/save", { form });
+    if (!result) return;
+    if (!result.ok || result.error) {
+      toast((apply ? "Apply failed: " : "Save failed: ") + (result.error || "Try again."));
+      return;
+    }
+    savedForm = snapshot;
+    activeConfigPath = result.path || activeConfigPath;
     persistCarWorkspace();
-    toast("Saved to " + r.path);
-    renderPreview(r);
-    updateConfigSource(r);
+    renderPreview(result);
+    updateConfigSource(result);
+    if (apply) {
+      toast(result.restarted ? "Applied — server restarting." : "Applied. Dashboard priority is active.");
+      refreshStatus();
+      refreshLogsSoon();
+      refreshLiveSoon();
+    } else {
+      toast("Saved to " + result.path);
+    }
+  } catch {
+    toast("Could not save the configuration. Check the connection and try again.");
+  } finally {
+    saving = false;
+    syncSaveButtons();
   }
-  return r;
 }
 
-async function doSaveApply() {
-  const form = buildForm();
+async function applyForm(form) {
   const validation = await api.post("/api/validate", { form });
   if (validation.error) {
     toast("Validation failed: " + validation.error);
@@ -1703,18 +1882,8 @@ async function doSaveApply() {
   const message = conflicts.length
     ? `Environment variables conflict with this configuration: ${conflicts.join(", ")}. Save & Apply will use the Dashboard values. We recommend removing these variables from your deployment.`
     : "Save this configuration and use Dashboard priority? A running server will restart.";
-  if (!(await confirmDialog(message, "Save & Apply", "Save & Apply"))) return;
-  const r = await api.post("/api/server/apply", { form });
-  if (r.error) {
-    toast("Apply failed: " + r.error);
-  } else {
-    toast(r.restarted ? "Applied — server restarting." : "Applied. Dashboard priority is active.");
-    renderPreview(r);
-    updateConfigSource(r);
-  }
-  refreshStatus();
-  refreshLogsSoon();
-  refreshLiveSoon();
+  if (!(await confirmRestart(message, "Save & Apply", "Save & Apply"))) return;
+  return api.post("/api/server/apply", { form });
 }
 
 // --- live session ---------------------------------------------------------------------------
@@ -1775,7 +1944,7 @@ function showLiveMessage(message, error = false) {
 
 function renderLive(data) {
   const drivers = Array.isArray(data.drivers) ? data.drivers : [];
-  byId("live-connected").textContent = String(Math.max(Number(data.players) || 0, drivers.length));
+  byId("live-connected").textContent = String(connectedDriverCount(data));
   byId("live-slots").textContent = String(state.server.max_players ?? "—");
   byId("live-updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
 
@@ -1866,6 +2035,7 @@ const VIEW_INDEX = { config: 0, mods: 1, live: 2, logs: 3, profiles: 4 };
 
 function setActiveView(view) {
   activeView = view;
+  byId("session-time-format").classList.toggle("hidden", view !== "config");
   byId("config-view").classList.toggle("hidden", view !== "config");
   byId("mods-view").classList.toggle("hidden", view !== "mods");
   byId("live-view").classList.toggle("hidden", view !== "live");
@@ -1970,11 +2140,25 @@ function applyInitialTheme() {
 // --- init -----------------------------------------------------------------------------------
 
 function wireControls() {
+  const formatControl = byId("session-time-format");
+  formatControl.querySelector('[value="sec"]').checked = true;
+  formatControl.addEventListener("change", (event) => {
+    const invalid = invalidSessionTime();
+    if (invalid) {
+      formatControl.querySelector(`[value="${sessionTimeFormat}"]`).checked = true;
+      invalid.focus();
+      return;
+    }
+    sessionTimeFormat = event.target.value;
+    renderSessions();
+    if (lastPreview) renderPreview(lastPreview);
+  });
   byId("btn-start").addEventListener("click", doStart);
   byId("btn-stop").addEventListener("click", doStop);
   byId("btn-restart").addEventListener("click", doRestart);
-  byId("btn-save").addEventListener("click", doSave);
-  byId("btn-save-apply").addEventListener("click", doSaveApply);
+  byId("btn-game-update").addEventListener("click", doGameUpdate);
+  byId("btn-save").addEventListener("click", () => saveConfiguration(false));
+  byId("btn-save-apply").addEventListener("click", () => saveConfiguration(true));
   byId("config-priority").addEventListener("click", switchConfigSource);
   byId("btn-profile-save").addEventListener("click", saveProfile);
   byId("tab-config").addEventListener("click", () => setActiveView("config"));
@@ -2009,17 +2193,18 @@ async function init() {
   }
   activeConfigPath = cfg.config_path || "";
   loadForm(cfg.form);
-  restoreCarWorkspace(activeConfigPath);
   byId("config-path").textContent = cfg.config_path || "—";
   updateConfigSource(cfg);
 
   renderAll();
+  savedForm = JSON.stringify(buildForm());
+  if (restoreCarWorkspace(activeConfigPath)) renderCars();
   wireControls();
+  bindDiscordSettings((changes) => api.post("/api/discord", changes));
   setActiveView("config");
 
   runValidate();
-  refreshStatus();
-  setInterval(refreshStatus, 6000);
+  api.post("/api/server/update/check").then(refreshStatus, refreshStatus);
 }
 
 init();

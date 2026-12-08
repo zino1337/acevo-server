@@ -2,6 +2,7 @@
   {
     "display_name": "Abarth 695 Biposto - Standard",
     "internal_name": "preset_695b_mech_1",
+    "runtime_name": "ks_abarth_695_biposto",
     "performance_indicator": 10.2,
     "property_1": 0,
     "property_2": 0,
@@ -10,6 +11,7 @@
   {
     "display_name": "Alfa Romeo 75 Turbo Evoluzione - Standard",
     "internal_name": "preset_75t_mech_1",
+    "runtime_name": "ks_alfa_romeo_75_turbo_evo",
     "performance_indicator": 8,
     "property_1": 0,
     "property_2": 1,
@@ -18,6 +20,7 @@
   {
     "display_name": "Alfa Romeo Giulia GTAm - Standard",
     "internal_name": "preset_gtam_mech_1",
+    "runtime_name": "ks_alfa_romeo_giulia_gtam",
     "performance_indicator": 12.8,
     "property_1": 0,
     "property_2": 0,
@@ -26,6 +29,7 @@
   {
     "display_name": "Alfa Romeo Giulia Sprint GTA - Standard",
     "internal_name": "preset_sprintgta_mech_1",
+    "runtime_name": "ks_alfa_romeo_giulia_gta_sprint",
     "performance_indicator": 7.7,
     "property_1": 1,
     "property_2": 1,
@@ -34,6 +38,7 @@
   {
     "display_name": "Alfa Romeo Junior - Elettrica 280 CV Veloce",
     "internal_name": "preset_mln_mech_1",
+    "runtime_name": "ks_alfa_romeo_junior",
     "performance_indicator": 10.5,
     "property_1": 0,
     "property_2": 0,
@@ -42,6 +47,7 @@
   {
     "display_name": "Alpine A110 S - Aero Package",
     "internal_name": "preset_a110s_mech_1",
+    "runtime_name": "ks_alpine_a110_s",
     "performance_indicator": 12,
     "property_1": 0,
     "property_2": 0,
@@ -50,6 +56,7 @@
   {
     "display_name": "Alpine A290 Beta - Standard",
     "internal_name": "preset_a290b_mech_1",
+    "runtime_name": "ks_alpine_a290_b",
     "performance_indicator": 9.8,
     "property_1": 0,
     "property_2": 0,
@@ -58,6 +65,7 @@
   {
     "display_name": "Audi R8 LMS GT2 - GT2",
     "internal_name": "preset_r8gt2_mech_1",
+    "runtime_name": "ks_audi_r8_lms_gt2",
     "performance_indicator": 17.9,
     "property_1": 1,
     "property_2": 0,
@@ -66,6 +74,7 @@
   {
     "display_name": "Audi R8 LMS GT3 Evo II - GT3",
     "internal_name": "preset_r8gt3_mech_1",
+    "runtime_name": "ks_audi_r8_lms_gt3_evo_2",
     "performance_indicator": 19.5,
     "property_1": 1,
     "property_2": 0,
@@ -74,6 +83,7 @@
   {
     "display_name": "Audi R8 LMS GT4 Evo - GT4",
     "internal_name": "preset_r8gt4_mech_1",
+    "runtime_name": "ks_audi_r8_lms_gt4_evo",
     "performance_indicator": 14.7,
     "property_1": 1,
     "property_2": 0,
@@ -82,6 +92,7 @@
   {
     "display_name": "Audi R8 V10 performance quattro - Coupe quattro",
     "internal_name": "preset_r8v10_mech_1",
+    "runtime_name": "ks_audi_r8_v10_performance",
     "performance_indicator": 13.5,
     "property_1": 0,
     "property_2": 0,
@@ -90,6 +101,7 @@
   {
     "display_name": "Audi RS 3 Sportback - Sportback",
     "internal_name": "preset_rs3_mech_1",
+    "runtime_name": "ks_audi_rs_3_sportback",
     "performance_indicator": 11.5,
     "property_1": 0,
     "property_2": 0,
@@ -98,6 +110,7 @@
   {
     "display_name": "Audi RS 6 Avant - Standard",
     "internal_name": "preset_rs6_mech_1",
+    "runtime_name": "ks_audi_rs_6_avant",
     "performance_indicator": 11.9,
     "property_1": 0,
     "property_2": 0,
@@ -106,6 +119,7 @@
   {
     "display_name": "Audi Sport quattro - Standard",
     "internal_name": "preset_sq_mech_1",
+    "runtime_name": "ks_audi_sport_quattro",
     "performance_indicator": 10.8,
     "property_1": 0,
     "property_2": 1,
@@ -114,6 +128,7 @@
   {
     "display_name": "BMW M2 Coupe - Performance",
     "internal_name": "preset_m2_mech_2",
+    "runtime_name": "ks_bmw_m2_coupe",
     "performance_indicator": 11.7,
     "property_1": 0,
     "property_2": 0,
@@ -122,6 +137,7 @@
   {
     "display_name": "BMW M2 Coupe - Standard",
     "internal_name": "preset_m2_mech_1",
+    "runtime_name": "ks_bmw_m2_coupe",
     "performance_indicator": 11.5,
     "property_1": 0,
     "property_2": 0,
@@ -130,6 +146,7 @@
   {
     "display_name": "BMW M2 CS Racing - 350",
     "internal_name": "preset_m2csr_mech_1",
+    "runtime_name": "ks_bmw_m2_cs_racing",
     "performance_indicator": 11.7,
     "property_1": 1,
     "property_2": 0,
@@ -138,6 +155,7 @@
   {
     "display_name": "BMW M2 CS Racing - 450",
     "internal_name": "preset_m2csr_mech_2",
+    "runtime_name": "ks_bmw_m2_cs_racing",
     "performance_indicator": 12,
     "property_1": 1,
     "property_2": 0,
@@ -146,6 +164,7 @@
   {
     "display_name": "BMW M3 E30 Sport Evo (Evolution III) - Standard",
     "internal_name": "preset_m3evoiii_mech_1",
+    "runtime_name": "ks_bmw_m3_e30_evo_iii",
     "performance_indicator": 9.4,
     "property_1": 0,
     "property_2": 2,
@@ -154,6 +173,7 @@
   {
     "display_name": "BMW M3 E46 CSL - Standard",
     "internal_name": "preset_e46csl_mech_1",
+    "runtime_name": "ks_bmw_m3_e46_csl",
     "performance_indicator": 10,
     "property_1": 0,
     "property_2": 0,
@@ -162,6 +182,7 @@
   {
     "display_name": "BMW M4 CSL - Standard",
     "internal_name": "preset_m4csl_mech_1",
+    "runtime_name": "ks_bmw_m4_csl",
     "performance_indicator": 11.9,
     "property_1": 0,
     "property_2": 0,
@@ -170,6 +191,7 @@
   {
     "display_name": "BMW M4 GT3 Evo - GT3",
     "internal_name": "preset_m4gt3_mech_1",
+    "runtime_name": "ks_bmw_m4_gt3",
     "performance_indicator": 20,
     "property_1": 1,
     "property_2": 0,
@@ -178,6 +200,7 @@
   {
     "display_name": "BMW M8 Competition - Standard",
     "internal_name": "preset_m8c_mech_1",
+    "runtime_name": "ks_bmw_m8_competition",
     "performance_indicator": 11.6,
     "property_1": 0,
     "property_2": 0,
@@ -186,6 +209,7 @@
   {
     "display_name": "Caterham 485 CSR - Final Edition",
     "internal_name": "ks_caterham_485_csr_mech_3",
+    "runtime_name": "ks_caterham_485_csr",
     "performance_indicator": 7.8,
     "property_1": 0,
     "property_2": 0,
@@ -194,6 +218,7 @@
   {
     "display_name": "Caterham 485 CSR - Road",
     "internal_name": "ks_caterham_485_csr_mech_1",
+    "runtime_name": "ks_caterham_485_csr",
     "performance_indicator": 7.8,
     "property_1": 0,
     "property_2": 0,
@@ -202,6 +227,7 @@
   {
     "display_name": "Caterham 485 CSR - Track",
     "internal_name": "ks_caterham_485_csr_mech_2",
+    "runtime_name": "ks_caterham_485_csr",
     "performance_indicator": 7.8,
     "property_1": 0,
     "property_2": 0,
@@ -210,6 +236,7 @@
   {
     "display_name": "Caterham Academy - Academy",
     "internal_name": "ks_caterham_acmd_mech_1",
+    "runtime_name": "ks_caterham_academy",
     "performance_indicator": 8.8,
     "property_1": 1,
     "property_2": 0,
@@ -218,6 +245,7 @@
   {
     "display_name": "Chevrolet Camaro ZL1 - 1LE",
     "internal_name": "preset_zl1_mech_2",
+    "runtime_name": "ks_chevrolet_camaro_zl1",
     "performance_indicator": 12.5,
     "property_1": 0,
     "property_2": 0,
@@ -226,6 +254,7 @@
   {
     "display_name": "Chevrolet Camaro ZL1 - Standard",
     "internal_name": "preset_zl1_mech_1",
+    "runtime_name": "ks_chevrolet_camaro_zl1",
     "performance_indicator": 12.3,
     "property_1": 0,
     "property_2": 0,
@@ -234,6 +263,7 @@
   {
     "display_name": "Dallara EXP - Standard",
     "internal_name": "preset_dalexp_mech_1",
+    "runtime_name": "ks_dallara_exp",
     "performance_indicator": 21.6,
     "property_1": 2,
     "property_2": 0,
@@ -242,6 +272,7 @@
   {
     "display_name": "Dallara Stradale - Coupe",
     "internal_name": "preset_dalsc_mech_1",
+    "runtime_name": "ks_dallara_stradale_coupe",
     "performance_indicator": 19,
     "property_1": 0,
     "property_2": 0,
@@ -250,6 +281,7 @@
   {
     "display_name": "Dallara Stradale - Spider",
     "internal_name": "preset_dalsc_mech_2",
+    "runtime_name": "ks_dallara_stradale_coupe",
     "performance_indicator": 19,
     "property_1": 0,
     "property_2": 0,
@@ -258,6 +290,7 @@
   {
     "display_name": "Dallara Stradale - Track",
     "internal_name": "preset_dalsc_mech_3",
+    "runtime_name": "ks_dallara_stradale_coupe",
     "performance_indicator": 20.4,
     "property_1": 0,
     "property_2": 0,
@@ -266,6 +299,7 @@
   {
     "display_name": "Datsun 240Z (S30) - Standard",
     "internal_name": "preset_240z_mech_1",
+    "runtime_name": "ks_datsun_240z_fairlady",
     "performance_indicator": 7.3,
     "property_1": 0,
     "property_2": 1,
@@ -274,6 +308,7 @@
   {
     "display_name": "Datsun 240Z (S30) - Tuned",
     "internal_name": "preset_240z_mech_2",
+    "runtime_name": "ks_datsun_240z_fairlady",
     "performance_indicator": 8.1,
     "property_1": 0,
     "property_2": 1,
@@ -282,6 +317,7 @@
   {
     "display_name": "Ferrari 288 GTO - Standard",
     "internal_name": "preset_288gto_mech_1",
+    "runtime_name": "ks_ferrari_288_gto",
     "performance_indicator": 11.1,
     "property_1": 0,
     "property_2": 1,
@@ -290,6 +326,7 @@
   {
     "display_name": "Ferrari 296 GT3 - GT3",
     "internal_name": "preset_296gt3_mech_1",
+    "runtime_name": "ks_ferrari_296_gt3",
     "performance_indicator": 21.2,
     "property_1": 1,
     "property_2": 0,
@@ -298,6 +335,7 @@
   {
     "display_name": "Ferrari 296 GTB - Assetto Fiorano",
     "internal_name": "preset_296gtb_mech_2",
+    "runtime_name": "ks_ferrari_296_gtb",
     "performance_indicator": 14.7,
     "property_1": 0,
     "property_2": 0,
@@ -306,6 +344,7 @@
   {
     "display_name": "Ferrari 296 GTB - Standard",
     "internal_name": "preset_296gtb_mech_1",
+    "runtime_name": "ks_ferrari_296_gtb",
     "performance_indicator": 14.7,
     "property_1": 0,
     "property_2": 0,
@@ -314,6 +353,7 @@
   {
     "display_name": "Ferrari 488 Challenge Evo - Ferrari Challenge",
     "internal_name": "preset_f488ce_mech_1",
+    "runtime_name": "ks_ferrari_488_challenge_evo",
     "performance_indicator": 19.1,
     "property_1": 1,
     "property_2": 0,
@@ -322,6 +362,7 @@
   {
     "display_name": "Ferrari Daytona SP3 - Standard",
     "internal_name": "preset_sp3_mech_1",
+    "runtime_name": "ks_ferrari_daytona_sp3",
     "performance_indicator": 16.1,
     "property_1": 0,
     "property_2": 0,
@@ -330,6 +371,7 @@
   {
     "display_name": "Ferrari F2004 - Standard",
     "internal_name": "preset_f2004_mech_1",
+    "runtime_name": "ks_ferrari_f2004",
     "performance_indicator": 41.4,
     "property_1": 1,
     "property_2": 0,
@@ -338,6 +380,7 @@
   {
     "display_name": "Ferrari F40 LM - Standard",
     "internal_name": "preset_f40lm_mech_1",
+    "runtime_name": "ks_ferrari_f40_lm",
     "performance_indicator": 19.2,
     "property_1": 1,
     "property_2": 2,
@@ -346,6 +389,7 @@
   {
     "display_name": "Ferrari SF-25 - F1 2025",
     "internal_name": "preset_sf25_mech_1",
+    "runtime_name": "ks_ferrari_sf_25",
     "performance_indicator": 43,
     "property_1": 1,
     "property_2": 0,
@@ -354,6 +398,7 @@
   {
     "display_name": "Ford Escort RS Cosworth - Standard",
     "internal_name": "preset_escortrs_mech_1",
+    "runtime_name": "ks_ford_escort_rs_cosworth",
     "performance_indicator": 8.4,
     "property_1": 0,
     "property_2": 2,
@@ -362,6 +407,7 @@
   {
     "display_name": "Ford Mustang GT3 - GT3",
     "internal_name": "preset_msggt3_mech_1",
+    "runtime_name": "ks_ford_mustang_gt3",
     "performance_indicator": 18.3,
     "property_1": 1,
     "property_2": 0,
@@ -370,6 +416,7 @@
   {
     "display_name": "Honda NSX-R 92R - Standard",
     "internal_name": "preset_nsxr_mech_1",
+    "runtime_name": "ks_honda_nsx_r",
     "performance_indicator": 9.9,
     "property_1": 0,
     "property_2": 2,
@@ -378,6 +425,7 @@
   {
     "display_name": "Honda S2000 AP1 - Standard",
     "internal_name": "preset_s2000ap1_mech_1",
+    "runtime_name": "ks_honda_s2000_ap1",
     "performance_indicator": 9.9,
     "property_1": 0,
     "property_2": 2,
@@ -386,6 +434,7 @@
   {
     "display_name": "Hyundai i30 N Hatchback - Performance",
     "internal_name": "preset_i30n_hb_mech_1",
+    "runtime_name": "ks_hyundai_i30_n_hb",
     "performance_indicator": 9.4,
     "property_1": 0,
     "property_2": 0,
@@ -394,6 +443,7 @@
   {
     "display_name": "Hyundai i30 N Hatchback - Performance N Limited",
     "internal_name": "preset_i30n_hb_mech_2",
+    "runtime_name": "ks_hyundai_i30_n_hb",
     "performance_indicator": 9.6,
     "property_1": 0,
     "property_2": 0,
@@ -402,6 +452,7 @@
   {
     "display_name": "KTM X-Bow GT2 - GT2",
     "internal_name": "preset_xbgt2_mech_1",
+    "runtime_name": "ks_ktm_x_bow_gt2",
     "performance_indicator": 18.2,
     "property_1": 1,
     "property_2": 0,
@@ -410,6 +461,7 @@
   {
     "display_name": "KTM X-Bow GT4 - GT4",
     "internal_name": "preset_xbgt4_mech_1",
+    "runtime_name": "ks_ktm_x_bow_gt4",
     "performance_indicator": 18,
     "property_1": 1,
     "property_2": 0,
@@ -418,6 +470,7 @@
   {
     "display_name": "Lamborghini Countach LP5000 QV - LP5000 QV",
     "internal_name": "preset_cntqv_mech_1",
+    "runtime_name": "ks_lamborghini_countach",
     "performance_indicator": 9.5,
     "property_1": 0,
     "property_2": 1,
@@ -426,6 +479,7 @@
   {
     "display_name": "Lamborghini Huracán ST EVO2 - Super Trofeo",
     "internal_name": "preset_stevo2_mech_1",
+    "runtime_name": "ks_lamborghini_huracan_st_evo2",
     "performance_indicator": 17.4,
     "property_1": 1,
     "property_2": 0,
@@ -434,6 +488,7 @@
   {
     "display_name": "Lamborghini Huracán STO - Road",
     "internal_name": "preset_sto_mech_1",
+    "runtime_name": "ks_lamborghini_huracan_sto",
     "performance_indicator": 15.1,
     "property_1": 0,
     "property_2": 0,
@@ -442,6 +497,7 @@
   {
     "display_name": "Lamborghini Huracán STO - Trackday",
     "internal_name": "preset_sto_mech_2",
+    "runtime_name": "ks_lamborghini_huracan_sto",
     "performance_indicator": 15.1,
     "property_1": 0,
     "property_2": 0,
@@ -450,6 +506,7 @@
   {
     "display_name": "Lancia Delta HF integrale Evoluzione II - Evo 3 \"Violet\"",
     "internal_name": "preset_hfevoii_mech_2",
+    "runtime_name": "ks_lancia_delta_hf_integrale_evo_ii",
     "performance_indicator": 9.1,
     "property_1": 0,
     "property_2": 2,
@@ -458,6 +515,7 @@
   {
     "display_name": "Lancia Delta HF integrale Evoluzione II - Standard",
     "internal_name": "preset_hfevoii_mech_1",
+    "runtime_name": "ks_lancia_delta_hf_integrale_evo_ii",
     "performance_indicator": 9,
     "property_1": 0,
     "property_2": 2,
@@ -466,6 +524,7 @@
   {
     "display_name": "Lotus Emira - Sports",
     "internal_name": "preset_emira_mech_2",
+    "runtime_name": "ks_lotus_emira",
     "performance_indicator": 13.3,
     "property_1": 0,
     "property_2": 0,
@@ -474,6 +533,7 @@
   {
     "display_name": "Lotus Emira - Touring",
     "internal_name": "preset_emira_mech_1",
+    "runtime_name": "ks_lotus_emira",
     "performance_indicator": 13.1,
     "property_1": 0,
     "property_2": 0,
@@ -482,6 +542,7 @@
   {
     "display_name": "Lotus Exige V6 Cup - Lotus Motorsport",
     "internal_name": "preset_exigev6_mech_2",
+    "runtime_name": "ks_lotus_exige_v6_cup",
     "performance_indicator": 13.9,
     "property_1": 0,
     "property_2": 0,
@@ -490,6 +551,7 @@
   {
     "display_name": "Lotus Exige V6 Cup - Standard",
     "internal_name": "preset_exigev6_mech_1",
+    "runtime_name": "ks_lotus_exige_v6_cup",
     "performance_indicator": 12.6,
     "property_1": 0,
     "property_2": 0,
@@ -498,6 +560,7 @@
   {
     "display_name": "Maserati GT2 - GT2",
     "internal_name": "preset_mcgt2_mech_1",
+    "runtime_name": "ks_maserati_mc20_gt2",
     "performance_indicator": 16.7,
     "property_1": 1,
     "property_2": 0,
@@ -506,6 +569,7 @@
   {
     "display_name": "Mazda MX-5 NA - RS Limited",
     "internal_name": "preset_mx5na_mech_2",
+    "runtime_name": "ks_mazda_mx5_na",
     "performance_indicator": 9.3,
     "property_1": 0,
     "property_2": 2,
@@ -514,6 +578,7 @@
   {
     "display_name": "Mazda MX-5 NA - Standard",
     "internal_name": "preset_mx5na_mech_1",
+    "runtime_name": "ks_mazda_mx5_na",
     "performance_indicator": 9.1,
     "property_1": 0,
     "property_2": 2,
@@ -522,6 +587,7 @@
   {
     "display_name": "Mazda MX-5 ND Cup - Global Cup ND1",
     "internal_name": "preset_mx5ndcup_mech_1",
+    "runtime_name": "ks_mazda_mx5_nd_cup",
     "performance_indicator": 10.1,
     "property_1": 1,
     "property_2": 0,
@@ -530,6 +596,7 @@
   {
     "display_name": "Mazda MX-5 ND Cup - Global Cup ND2",
     "internal_name": "preset_mx5ndcup_mech_2",
+    "runtime_name": "ks_mazda_mx5_nd_cup",
     "performance_indicator": 10.4,
     "property_1": 1,
     "property_2": 0,
@@ -538,6 +605,7 @@
   {
     "display_name": "Mazda RX-7 FD Spirit R - Standard",
     "internal_name": "preset_rx7fd_mech_1",
+    "runtime_name": "ks_mazda_rx7_fd",
     "performance_indicator": 9.8,
     "property_1": 0,
     "property_2": 2,
@@ -546,6 +614,7 @@
   {
     "display_name": "Mercedes-AMG GT2 - GT2",
     "internal_name": "preset_amggt2_mech_1",
+    "runtime_name": "ks_mercedes_amg_gt2",
     "performance_indicator": 17,
     "property_1": 1,
     "property_2": 0,
@@ -554,6 +623,7 @@
   {
     "display_name": "Mercedes-Benz 190E 2.5-16 Evo II - Standard",
     "internal_name": "preset_190e_mech_1",
+    "runtime_name": "ks_mercedes_190e_evo_ii",
     "performance_indicator": 9.8,
     "property_1": 0,
     "property_2": 2,
@@ -562,6 +632,7 @@
   {
     "display_name": "Mini John Cooper S - Standard",
     "internal_name": "preset_jcs_mech_1",
+    "runtime_name": "ks_mini_jcs_1990",
     "performance_indicator": 9.5,
     "property_1": 0,
     "property_2": 2,
@@ -570,6 +641,7 @@
   {
     "display_name": "Mini John Cooper S - Tune",
     "internal_name": "preset_jcs_mech_2",
+    "runtime_name": "ks_mini_jcs_1990",
     "performance_indicator": 10.8,
     "property_1": 0,
     "property_2": 2,
@@ -578,6 +650,7 @@
   {
     "display_name": "Peugeot 205 T16 - Standard",
     "internal_name": "preset_t16_mech_1",
+    "runtime_name": "ks_peugeot_205_t16",
     "performance_indicator": 9.8,
     "property_1": 0,
     "property_2": 2,
@@ -586,6 +659,7 @@
   {
     "display_name": "Porsche 718 Cayman GT4 Clubsport - GT4",
     "internal_name": "preset_gt4csmr_mech_1",
+    "runtime_name": "ks_porsche_718_cayman_gt4_cs_mr",
     "performance_indicator": 15.4,
     "property_1": 1,
     "property_2": 0,
@@ -594,6 +668,7 @@
   {
     "display_name": "Porsche 718 Cayman GT4 RS - Standard",
     "internal_name": "preset_718gt4rs_mech_1",
+    "runtime_name": "ks_porsche_718_cayman_gt4_rs",
     "performance_indicator": 12.7,
     "property_1": 0,
     "property_2": 0,
@@ -602,6 +677,7 @@
   {
     "display_name": "Porsche 718 Cayman GT4 RS - Weissach",
     "internal_name": "preset_718gt4rs_mech_2",
+    "runtime_name": "ks_porsche_718_cayman_gt4_rs",
     "performance_indicator": 12.7,
     "property_1": 0,
     "property_2": 0,
@@ -610,6 +686,7 @@
   {
     "display_name": "Porsche 911 GT2 RS Clubsport Evo (991II) - GT2",
     "internal_name": "preset_gt2rscs_mech_1",
+    "runtime_name": "ks_porsche_991ii_gt2_rs_clubsport_evo",
     "performance_indicator": 17.2,
     "property_1": 1,
     "property_2": 0,
@@ -618,6 +695,7 @@
   {
     "display_name": "Porsche 911 GT3 Cup (992) - ABS",
     "internal_name": "preset_992c_mech_2",
+    "runtime_name": "ks_porsche_992_gt3_cup",
     "performance_indicator": 16.3,
     "property_1": 1,
     "property_2": 0,
@@ -626,6 +704,7 @@
   {
     "display_name": "Porsche 911 GT3 Cup (992) - ABS TC",
     "internal_name": "preset_992c_mech_1",
+    "runtime_name": "ks_porsche_992_gt3_cup",
     "performance_indicator": 16.3,
     "property_1": 1,
     "property_2": 0,
@@ -634,6 +713,7 @@
   {
     "display_name": "Porsche 911 GT3 Cup (992) - No ABS No TC",
     "internal_name": "preset_992c_mech_3",
+    "runtime_name": "ks_porsche_992_gt3_cup",
     "performance_indicator": 16.3,
     "property_1": 1,
     "property_2": 0,
@@ -642,6 +722,7 @@
   {
     "display_name": "Porsche 911 GT3 R Rennsport (992) - GT3",
     "internal_name": "preset_992ren_mech_1",
+    "runtime_name": "ks_porsche_992_gt3_r_rennsport",
     "performance_indicator": 18.6,
     "property_1": 1,
     "property_2": 0,
@@ -650,6 +731,7 @@
   {
     "display_name": "Porsche 911 GT3 R Rennsport (992) - Unrestricted",
     "internal_name": "preset_992ren_mech_2",
+    "runtime_name": "ks_porsche_992_gt3_r_rennsport",
     "performance_indicator": 19.2,
     "property_1": 1,
     "property_2": 0,
@@ -658,6 +740,7 @@
   {
     "display_name": "Porsche 911 GT3 RS (992) - Clubsport",
     "internal_name": "preset_gt3rs_mech_1",
+    "runtime_name": "ks_porsche_992_gt3_rs",
     "performance_indicator": 16.6,
     "property_1": 0,
     "property_2": 0,
@@ -666,6 +749,7 @@
   {
     "display_name": "Porsche 911 GT3 RS (992) - Weissach",
     "internal_name": "preset_gt3rs_mech_2",
+    "runtime_name": "ks_porsche_992_gt3_rs",
     "performance_indicator": 16.6,
     "property_1": 0,
     "property_2": 0,
@@ -674,6 +758,7 @@
   {
     "display_name": "Porsche 911 Turbo 3.6 (964) - Standard",
     "internal_name": "preset_964_mech_1",
+    "runtime_name": "ks_porsche_964_turbo_3_6",
     "performance_indicator": 12.2,
     "property_1": 0,
     "property_2": 2,
@@ -682,6 +767,7 @@
   {
     "display_name": "Porsche 911 Turbo 3.6 (964) - X88",
     "internal_name": "preset_964_mech_2",
+    "runtime_name": "ks_porsche_964_turbo_3_6",
     "performance_indicator": 12.3,
     "property_1": 0,
     "property_2": 2,
@@ -690,6 +776,7 @@
   {
     "display_name": "Porsche 935 - GT2",
     "internal_name": "preset_935_mech_1",
+    "runtime_name": "ks_porsche_935",
     "performance_indicator": 16.9,
     "property_1": 1,
     "property_2": 0,
@@ -698,6 +785,7 @@
   {
     "display_name": "Renault 5 GT Turbo - Standard",
     "internal_name": "preset_r5gt_mech_1",
+    "runtime_name": "ks_renault_5_gt_turbo",
     "performance_indicator": 8.5,
     "property_1": 0,
     "property_2": 2,
@@ -706,6 +794,7 @@
   {
     "display_name": "Toyota GR86 - Hakone Edition",
     "internal_name": "preset_gr86_mech_3",
+    "runtime_name": "ks_toyota_gr86",
     "performance_indicator": 8.9,
     "property_1": 0,
     "property_2": 0,
@@ -714,6 +803,7 @@
   {
     "display_name": "Toyota GR86 - Standard",
     "internal_name": "preset_gr86_mech_1",
+    "runtime_name": "ks_toyota_gr86",
     "performance_indicator": 8.9,
     "property_1": 0,
     "property_2": 0,
@@ -722,6 +812,7 @@
   {
     "display_name": "Toyota GR86 - Trueno Edition",
     "internal_name": "preset_gr86_mech_2",
+    "runtime_name": "ks_toyota_gr86",
     "performance_indicator": 8.9,
     "property_1": 0,
     "property_2": 0,
@@ -730,6 +821,7 @@
   {
     "display_name": "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Anime Tribute",
     "internal_name": "preset_ae86_mech_4",
+    "runtime_name": "ks_toyota_ae86_sprinter_trueno",
     "performance_indicator": 9.6,
     "property_1": 0,
     "property_2": 1,
@@ -738,6 +830,7 @@
   {
     "display_name": "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Kouki",
     "internal_name": "preset_ae86_mech_2",
+    "runtime_name": "ks_toyota_ae86_sprinter_trueno",
     "performance_indicator": 8.3,
     "property_1": 0,
     "property_2": 1,
@@ -746,6 +839,7 @@
   {
     "display_name": "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Kouki Black Limited",
     "internal_name": "preset_ae86_mech_3",
+    "runtime_name": "ks_toyota_ae86_sprinter_trueno",
     "performance_indicator": 8.3,
     "property_1": 0,
     "property_2": 1,
@@ -754,6 +848,7 @@
   {
     "display_name": "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Zenki",
     "internal_name": "preset_ae86_mech_1",
+    "runtime_name": "ks_toyota_ae86_sprinter_trueno",
     "performance_indicator": 8.3,
     "property_1": 0,
     "property_2": 1,
@@ -762,6 +857,7 @@
   {
     "display_name": "Toyota Supra MKIV - Drift",
     "internal_name": "preset_supramkiv_mech_2",
+    "runtime_name": "ks_toyota_supra_mkiv",
     "performance_indicator": 13,
     "property_1": 0,
     "property_2": 2,
@@ -770,6 +866,7 @@
   {
     "display_name": "Toyota Supra MKIV - Standard",
     "internal_name": "preset_supramkiv_mech_1",
+    "runtime_name": "ks_toyota_supra_mkiv",
     "performance_indicator": 10.1,
     "property_1": 0,
     "property_2": 2,
@@ -778,6 +875,7 @@
   {
     "display_name": "Volkswagen Golf 8 GTI - Clubsport",
     "internal_name": "preset_mk8gti_mech_1",
+    "runtime_name": "ks_volkswagen_golf_gti_mk8",
     "performance_indicator": 10.6,
     "property_1": 0,
     "property_2": 0,
@@ -786,6 +884,7 @@
   {
     "display_name": "Volkswagen Golf 8 R - Standard",
     "internal_name": "preset_mk8r_mech_1",
+    "runtime_name": "ks_volkswagen_golf_r_mk8",
     "performance_indicator": 9.8,
     "property_1": 0,
     "property_2": 0,
@@ -794,6 +893,7 @@
   {
     "display_name": "Volkswagen Golf GTI Mk1 - Standard",
     "internal_name": "preset_gtimk1_mech_1",
+    "runtime_name": "ks_volkswagen_golf_gti_mk1",
     "performance_indicator": 7.4,
     "property_1": 0,
     "property_2": 1,

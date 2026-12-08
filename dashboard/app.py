@@ -64,8 +64,8 @@ def check_basic_auth(header: str | None, user: str, password: str) -> bool:
     except (ValueError, UnicodeDecodeError):
         return False
     got_user, _, got_pass = decoded.partition(":")
-    user_ok = hmac.compare_digest(got_user, user or "")
-    pass_ok = hmac.compare_digest(got_pass, password)
+    user_ok = hmac.compare_digest(got_user.encode(), (user or "").encode())
+    pass_ok = hmac.compare_digest(got_pass.encode(), password.encode())
     return user_ok and pass_ok
 
 
@@ -230,6 +230,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         form = body.get("form", body) if isinstance(body, dict) else {}
         name = body.get("name") if isinstance(body, dict) else None
         try:
+            if route == "/api/discord":
+                if self.headers.get_content_type() != "application/json":
+                    return self._send_json({"error": "JSON required."}, 400)
+                if server_control.standings is None:
+                    return self._send_json({"error": "Leaderboard unavailable."}, 503)
+                try:
+                    settings = server_control.standings.submit("discord", body, wait=True)
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, 400)
+                return self._send_json(settings)
             if route == "/api/mods/upload/start":
                 if not isinstance(body, dict):
                     return self._send_json({"error": "JSON body must be an object"}, 400)
@@ -246,34 +256,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if route == "/api/save":
                 return self._send_json(config_io.save(form, self.config.config_path, env=os.environ))
             if route == "/api/server/apply":
-                result = config_io.apply(form, self.config.config_path, env=os.environ)
-                current = server_control.status()
-                if current.get("running"):
-                    restart = server_control.restart()
-                    result["restarted"] = True
-                    result["server"] = restart
-                    if not restart.get("ok"):
-                        result["ok"] = False
-                        result["error"] = restart.get("error", "server restart failed")
-                else:
-                    result["restarted"] = False
+                result = server_control.apply_configuration(
+                    config_io.apply, form, self.config.config_path, env=os.environ
+                )
                 return self._send_json(result)
             if route == "/api/config/source":
                 source = body.get("source") if isinstance(body, dict) else None
-                result = config_io.set_config_source(source, self.config.config_path, os.environ)
-                if not result.get("ok"):
-                    return self._send_json(result, 400)
-                current = server_control.status()
-                if current.get("running"):
-                    restart = server_control.restart()
-                    result["restarted"] = True
-                    result["server"] = restart
-                    if not restart.get("ok"):
-                        result["ok"] = False
-                        result["error"] = restart.get("error", "server restart failed")
-                else:
-                    result["restarted"] = False
-                return self._send_json(result)
+                result = server_control.apply_configuration(
+                    config_io.set_config_source, source, self.config.config_path, os.environ
+                )
+                return self._send_json(result, 200 if result.get("ok") or result.get("restarted") else 400)
+            if route in ("/api/server/update/check", "/api/server/update"):
+                if self.headers.get_content_type() != "application/json" or not isinstance(body, dict):
+                    return self._send_json({"error": "JSON object required."}, 400)
+                if route.endswith("/check"):
+                    return self._send_json(server_control.check_update())
+                result = server_control.install_update(body.get("allow_stop") is True)
+                return self._send_json(result, 202 if result["ok"] else 409)
             if route == "/api/configs/save":
                 return self._send_json(config_io.save_profile(name, form, self.config.config_path))
             if route == "/api/configs/delete":
@@ -309,10 +308,30 @@ def serve(config: DashboardConfig, host: str = "0.0.0.0", port: int = 8090) -> N
         )
     httpd = make_server(config, host, port)
 
+    from .leaderboard import Standings
+    from .leaderboard_http import LeaderboardServer
+
+    board = public = None
+    try:
+        admin = os.environ.get("LEADERBOARD_ADMIN_PASSWORD", "")
+        name = config_io.effective_runtime_form(config.config_path)["server"]["server_name"]
+        board = Standings(Path("/data/leaderboard.sqlite3"), name, bool(admin))
+        server_control.standings = board
+        public = LeaderboardServer(
+            (host, int(os.environ.get("LEADERBOARD_PORT") or 8091)),
+            board,
+            os.environ.get("LEADERBOARD_USER", "viewer"),
+            os.environ.get("LEADERBOARD_PASSWORD", ""),
+            admin,
+        )
+        threading.Thread(target=public.serve_forever, daemon=True).start()
+    except Exception as exc:
+        print(f"WARNING: Leaderboard unavailable: {exc}", file=sys.stderr)
+
     def _shutdown(_signum, _frame):
         print("Shutting down: stopping server process ...", file=sys.stderr)
         try:
-            server_control.stop()
+            server_control.shutdown()
         except Exception as exc:  # noqa: BLE001 - best-effort cleanup
             print(f"  (server stop failed: {exc})", file=sys.stderr)
         threading.Thread(target=httpd.shutdown, daemon=True).start()
@@ -328,3 +347,9 @@ def serve(config: DashboardConfig, host: str = "0.0.0.0", port: int = 8090) -> N
         httpd.serve_forever()
     finally:
         httpd.server_close()
+        if public is not None:
+            public.shutdown()
+            public.server_close()
+        if board is not None:
+            server_control.standings = None
+            board.close()

@@ -89,6 +89,8 @@ jobs:
           fi
 
       - name: Run checks
+        env:
+          EC_VERSION: v3.6.1
         run: npm run check
 
   docker:
