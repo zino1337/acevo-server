@@ -598,24 +598,8 @@ tr.fresh td {
   color: var(--md-sys-color-on-error-container);
 }
 .empty {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
   padding: 40px 16px;
   text-align: center;
-}
-.empty svg {
-  width: 32px;
-  height: 32px;
-  margin-bottom: 6px;
-  fill: var(--md-sys-color-outline);
-}
-.empty strong {
-  font-weight: 500;
-}
-.empty span {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.82rem;
 }
 
 /* Mockup only: not part of the live page */

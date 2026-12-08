@@ -17,7 +17,7 @@ Full README: https://github.com/zino1337/acevo-server
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
-- Live Practice leaderboard with best laps by driver, car and track layout
+- Live Practice leaderboard with best laps by driver, car and track
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -97,11 +97,11 @@ From the dashboard you can:
 ## Practice Leaderboard
 
 Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see
-each driver's best valid Practice lap per car. Start typing a driver's name to filter the table, or select a track layout and car.
+each driver's best valid Practice lap per car. Start typing a driver's name to filter the table, or select a track and car.
 New bests appear live and are saved in `/data/leaderboard.sqlite3`.
 
 Viewing is public by default. Set `LEADERBOARD_PASSWORD` to require a login (default username `viewer`). Set `LEADERBOARD_ADMIN_PASSWORD`
-to let admins remove a time or reset the selected layout for all cars.
+to let admins remove a time or reset the selected leaderboard.
 
 ## Mod Support
 

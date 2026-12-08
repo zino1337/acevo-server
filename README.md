@@ -98,10 +98,10 @@ From the dashboard you can:
 ## Leaderboard
 
 Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see the leaderboard.
-You can filter by driver name, track layout and car. New best times appear live and stay on the leaderboard after a server restart.
+You can filter by driver name, track and car. New best times appear live and stay on the leaderboard after a server restart.
 
 The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
-Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or clear all times for one layout.
+Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.
 
 ## Mod Support
 
@@ -143,7 +143,7 @@ Set or adjust in `.env` or in the docker compose file.
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                |
 | `DASHBOARD_PORT`                                 | `8090`                         | integer | Port the web dashboard listens on.                                                                             |
 | `DASHBOARD_USER`                                 | `admin`                        | string  | Web dashboard Basic Auth username.                                                                             |
-| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for removing times or resetting a layout. Leave empty to disable admin access.                        |
+| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for removing times or resetting a leaderboard. Leave empty to disable admin access.                   |
 | `LEADERBOARD_PASSWORD`                           | empty                          | string  | Password to view the leaderboard.                                                                              |
 | `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Uncomment the port mapping in your Compose file to enable access.                            |
 | `LEADERBOARD_USER`                               | `viewer`                       | string  | Username for password-protected leaderboard access.                                                            |

@@ -71,7 +71,7 @@ The English page SHALL show the server name, live status, a driver name search w
 #### Scenario: Only filters and standings
 
 - **WHEN** a spectator views any layout
-- **THEN** Driver appears first, followed by Track / layout and Car in the same visual and keyboard order. No entry or car count appears, and nothing appears below the table
+- **THEN** Driver appears first, followed by Track and Car in the same visual and keyboard order. No entry or car count appears, and nothing appears below the table
 
 #### Scenario: First visit
 
@@ -106,7 +106,7 @@ The English page SHALL show the server name, live status, a driver name search w
 #### Scenario: A layout has no results
 
 - **WHEN** the selected layout has no recorded bests
-- **THEN** the page shows an English empty state and keeps other layouts selectable
+- **THEN** the table area shows only "Leaderboard is empty." and other leaderboards remain selectable
 
 #### Scenario: The connection is lost
 
@@ -209,7 +209,7 @@ The diagnostic output enabled for the leaderboard SHALL NOT be written to `serve
 
 ### Requirement: Let an admin moderate on the leaderboard page
 
-Moderation SHALL be enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. An admin SHALL unlock it on the same page through an unobtrusive control and that password. The server SHALL check the password on every write. An admin SHALL remove one entry with one click, without confirmation, or reset the selected track/layout's leaderboard for all cars after one confirmation.
+Moderation SHALL be enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. An admin SHALL unlock it on the same page through an unobtrusive control and that password. The server SHALL check the password on every write. Both moderation actions SHALL take effect with one click and no confirmation dialog. Remove deletes one entry. Reset clears the selected leaderboard for all cars.
 
 #### Scenario: Moderation is not configured
 
@@ -248,7 +248,7 @@ Moderation SHALL be enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. An ad
 
 #### Scenario: Reset a leaderboard
 
-- **WHEN** the admin resets the Suzuka · GP leaderboard with a car filter active, confirms once, and the game repeats the current drivers' pre-reset personal bests
+- **WHEN** the admin clicks "Reset leaderboard" on Suzuka · GP with a car filter active and the game repeats the current drivers' pre-reset personal bests
 - **THEN** Suzuka · GP stays empty for all cars until a driver sets a fresh session personal best after the reset. Other tracks and layouts keep their records.
 
 #### Scenario: A write without the admin password

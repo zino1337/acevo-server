@@ -316,13 +316,6 @@ async function writeResult(route, body) {
 }
 byId("reset").addEventListener("click", () => {
   const selected = selectedLayout();
-  if (
-    selected &&
-    confirm(
-      `Reset the ${selected.track} · ${selected.layout} leaderboard? All ${selected.entries.length} times for all cars are removed.`,
-    )
-  ) {
-    writeResult("reset", { track: selected.track, layout: selected.layout });
-  }
+  if (selected) writeResult("reset", { track: selected.track, layout: selected.layout });
 });
 refresh();

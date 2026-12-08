@@ -134,7 +134,7 @@ Sign-in and writes:
 Endpoints:
 
 - `POST /api/admin/remove` with `{"id": <row id>}` deletes one row. SQLite never reuses a committed row ID. Removing an already absent ID succeeds without affecting other entries. The page removes it with one click and no confirmation dialog.
-- `POST /api/admin/reset` with `{"track": "...", "layout": "..."}` deletes every row of that track/layout, for all cars regardless of the car filter. The page labels it "Reset leaderboard" and asks for one confirmation that names the track/layout and the number of times.
+- `POST /api/admin/reset` with `{"track": "...", "layout": "..."}` deletes every row of that track/layout, for all cars regardless of the car filter. Clicking "Reset leaderboard" sends the reset immediately.
 
 The writer handles both in order with improvements and answers after commit and snapshot publication. Removing a row or resetting a leaderboard clears stored results and keeps the running session's observed bests. Only a fresh game personal best can reintroduce a row in that session. The first accepted best of a later Practice is eligible normally.
 
