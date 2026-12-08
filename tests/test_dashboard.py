@@ -905,6 +905,23 @@ class HttpIntegrationTests(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_update_endpoints_use_dashboard_auth_and_require_a_verified_update(self):
+        httpd, port = self.make("test")
+        try:
+            for route in ("/api/server/update/check", "/api/server/update"):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    self.post(port, route, {})
+                self.assertEqual(ctx.exception.code, 401)
+                ctx.exception.close()
+            with patch.object(server_control, "_update", {"state": "unknown"}):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    self.post(port, "/api/server/update", {}, auth="admin:test")
+                self.assertEqual(ctx.exception.code, 409)
+                ctx.exception.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
     def test_public_when_password_empty(self):
         httpd, port = self.make("")
         try:

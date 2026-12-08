@@ -246,34 +246,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if route == "/api/save":
                 return self._send_json(config_io.save(form, self.config.config_path, env=os.environ))
             if route == "/api/server/apply":
-                result = config_io.apply(form, self.config.config_path, env=os.environ)
-                current = server_control.status()
-                if current.get("running"):
-                    restart = server_control.restart()
-                    result["restarted"] = True
-                    result["server"] = restart
-                    if not restart.get("ok"):
-                        result["ok"] = False
-                        result["error"] = restart.get("error", "server restart failed")
-                else:
-                    result["restarted"] = False
+                result = server_control.apply_configuration(
+                    config_io.apply, form, self.config.config_path, env=os.environ
+                )
                 return self._send_json(result)
             if route == "/api/config/source":
                 source = body.get("source") if isinstance(body, dict) else None
-                result = config_io.set_config_source(source, self.config.config_path, os.environ)
-                if not result.get("ok"):
-                    return self._send_json(result, 400)
-                current = server_control.status()
-                if current.get("running"):
-                    restart = server_control.restart()
-                    result["restarted"] = True
-                    result["server"] = restart
-                    if not restart.get("ok"):
-                        result["ok"] = False
-                        result["error"] = restart.get("error", "server restart failed")
-                else:
-                    result["restarted"] = False
-                return self._send_json(result)
+                result = server_control.apply_configuration(
+                    config_io.set_config_source, source, self.config.config_path, os.environ
+                )
+                return self._send_json(result, 200 if result.get("ok") or result.get("restarted") else 400)
+            if route in ("/api/server/update/check", "/api/server/update"):
+                if self.headers.get_content_type() != "application/json" or not isinstance(body, dict):
+                    return self._send_json({"error": "JSON object required."}, 400)
+                if route.endswith("/check"):
+                    return self._send_json(server_control.check_update())
+                result = server_control.install_update(body.get("allow_stop") is True)
+                return self._send_json(result, 202 if result["ok"] else 409)
             if route == "/api/configs/save":
                 return self._send_json(config_io.save_profile(name, form, self.config.config_path))
             if route == "/api/configs/delete":
@@ -332,7 +321,7 @@ def serve(config: DashboardConfig, host: str = "0.0.0.0", port: int = 8090) -> N
     def _shutdown(_signum, _frame):
         print("Shutting down: stopping server process ...", file=sys.stderr)
         try:
-            server_control.stop()
+            server_control.shutdown()
         except Exception as exc:  # noqa: BLE001 - best-effort cleanup
             print(f"  (server stop failed: {exc})", file=sys.stderr)
         threading.Thread(target=httpd.shutdown, daemon=True).start()

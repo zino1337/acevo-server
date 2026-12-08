@@ -7,7 +7,7 @@
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/zino1337/acevo-server)
 
 <p align="center">
-  <img src="docs/dashboard-light-dark.png" alt="Server dashboard and live leaderboard in light and dark mode. The leaderboard has driver, track and car filters." width="960" />
+  <img src="docs/dashboard-light-dark.png" alt="Server dashboard in light and dark mode." width="960" />
 </p>
 
 Highly customizable Assetto Corsa Evo Dedicated Server running on Linux via Proton.<br/>
@@ -91,6 +91,7 @@ From the dashboard you can:
 - Configure server and event settings visually — server name, ports, passwords, cars, track, weather etc.
 - Install and remove `.kspkg` car mods from the **Mods** tab
 - Start/Stop/Restart the server
+- Select **Update** when Steam has a newer game server build
 - Watch live logs
 
 > **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
@@ -99,6 +100,8 @@ From the dashboard you can:
 
 Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see the leaderboard.
 You can filter by driver name, track and car. New best times appear live and stay on the leaderboard after a server restart.
+
+<a href="docs/leaderboard.png"><img src="docs/leaderboard.png" alt="Practice leaderboard with driver, track and car filters. Open the full-size preview." width="480" /></a>
 
 The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
 Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.

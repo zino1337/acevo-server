@@ -1155,16 +1155,23 @@ md-outlined-select {
 
   #btn-start,
   #btn-stop,
-  #btn-restart {
+  #btn-restart,
+  #btn-game-update,
+  #btn-save-apply {
     grid-column: span 2;
   }
 
   #btn-save {
-    grid-column: span 2;
+    grid-column: span 1;
   }
 
+  #btn-save,
+  #btn-game-update,
   #btn-save-apply {
-    grid-column: span 3;
+    --md-outlined-button-leading-space: 4px;
+    --md-outlined-button-trailing-space: 4px;
+    --md-filled-button-leading-space: 4px;
+    --md-filled-button-trailing-space: 4px;
   }
 
   .theme-toggle {

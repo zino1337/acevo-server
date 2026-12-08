@@ -1640,14 +1640,57 @@ function statusLabel(s) {
   );
 }
 
+let gameUpdateState = "unknown";
+
+async function doGameUpdate() {
+  const button = byId("btn-game-update");
+  button.disabled = true;
+  try {
+    const status = await api.get("/api/server/status");
+    if (status.update?.state !== "available") return;
+    if (
+      status.running &&
+      !(await confirmDialog(
+        `Steam build ${status.update.installed} → ${status.update.latest}. Players will disconnect while the server updates and restarts.`,
+        "Update game server?",
+        "Update",
+      ))
+    )
+      return;
+    const result = await api.post("/api/server/update", { allow_stop: status.running });
+    if (result.error) toast(result.error);
+  } catch {
+    toast("Could not request the game server update.");
+  } finally {
+    await refreshStatus();
+  }
+}
+
 async function refreshStatus() {
   try {
     const s = await api.get("/api/server/status");
     const chip = byId("status-chip");
     chip.className = "status-chip " + (s.state || "unknown");
-    byId("status-text").textContent = statusLabel(s);
+    const update = s.update || {};
+    const busy = update.state === "updating";
+    const button = byId("btn-game-update");
+    button.disabled = update.state !== "available";
+    button.title =
+      {
+        checking: "Checking Steam for updates.",
+        available: `Update the game server to Steam build ${update.latest}.`,
+        current: `Installed Steam build ${update.installed} is current.`,
+        updating: "Installing the game server update.",
+        error: update.error,
+      }[update.state] || "Steam build could not be verified.";
+    for (const id of ["btn-start", "btn-stop", "btn-restart", "btn-save-apply"]) byId(id).disabled = busy;
+    byId("status-text").textContent = busy ? "Updating…" : statusLabel(s);
+    if (update.state === "error" && gameUpdateState !== "error") toast(update.error);
+    if (gameUpdateState === "updating" && update.state === "current") toast("Game server updated.");
+    gameUpdateState = update.state;
     if (activeView === "mods" && MODS.running !== !!s.running) refreshMods();
   } catch {
+    byId("btn-game-update").disabled = true;
     byId("status-text").textContent = "Unknown";
   }
 }
@@ -1973,6 +2016,7 @@ function wireControls() {
   byId("btn-start").addEventListener("click", doStart);
   byId("btn-stop").addEventListener("click", doStop);
   byId("btn-restart").addEventListener("click", doRestart);
+  byId("btn-game-update").addEventListener("click", doGameUpdate);
   byId("btn-save").addEventListener("click", doSave);
   byId("btn-save-apply").addEventListener("click", doSaveApply);
   byId("config-priority").addEventListener("click", switchConfigSource);
@@ -2018,7 +2062,7 @@ async function init() {
   setActiveView("config");
 
   runValidate();
-  refreshStatus();
+  api.post("/api/server/update/check").then(refreshStatus, refreshStatus);
   setInterval(refreshStatus, 6000);
 }
 
