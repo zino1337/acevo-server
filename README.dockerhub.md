@@ -90,7 +90,7 @@ From the dashboard you can:
 - Configure server and event settings visually - server name, ports, passwords, cars, track, weather etc.
 - Install and remove `.kspkg` car mods from the **Mods** tab
 - Start/Stop/Restart the server
-- Select **Update** when Steam has a newer game server build
+- Click **Update** to install the latest game server version from Steam
 - Watch live logs
 
 > **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
