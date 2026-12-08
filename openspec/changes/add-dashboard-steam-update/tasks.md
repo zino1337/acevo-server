@@ -19,4 +19,6 @@ Fleet staging 5134: the deployed dashboard compared installed build `24944328` w
 
 - [x] 3.1 Show immediate update progress, actionable errors and a manual retry for an outstanding build.
 - [x] 3.2 Gate Save and Save & Apply on configuration changes, including edits made during a save.
-- [ ] 3.3 Test the failure and retry flow, form changes, and the deployed controls on staging.
+- [x] 3.3 Test the failure and retry flow, form changes, and the deployed controls on staging.
+
+Firefox verified a delayed response, a rate-limited update and a successful same-tab retry against the local dashboard with a controlled installer. On Fleet 5134 the HTTPS assets matched the staging commit, changing and reverting the live form toggled both save buttons, and the deployed UI passed the retry flow with simulated Steam responses. The running game reported build `24944328` with `24991735` available.
