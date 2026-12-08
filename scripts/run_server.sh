@@ -288,6 +288,7 @@ run_dedicated_server() {
       cd "${dedicated_dir}"
       run_gracefully "${dedicated_name}" \
         "${PROTON_BIN}" runinprefix "./${dedicated_name}" \
+        -log_debug=gameplay \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
     )

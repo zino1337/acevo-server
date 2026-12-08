@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from . import live
+from .leaderboard_log import GameLog
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUN_SERVER_SCRIPT = Path(os.environ.get("ACEVO_RUN_SERVER", str(REPO_ROOT / "scripts" / "run_server.sh")))
@@ -32,6 +33,26 @@ _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
 _last_exit: int | None = None
 _log_thread: threading.Thread | None = None
+standings = None
+_active_reader = None
+_reader_lock = threading.Lock()
+
+
+def _new_reader():
+    global _active_reader
+
+    def submit(op, data):
+        with _reader_lock:
+            if standings is not None and _active_reader is reader:
+                standings.submit(op, data)
+
+    reader = GameLog(submit)
+    with _reader_lock:
+        _active_reader = reader
+        if standings is not None:
+            standings.submit("layout", None)
+            standings.submit("models")
+    return reader
 
 
 def _write_stdout(data: bytes) -> None:
@@ -44,9 +65,10 @@ def _write_stdout(data: bytes) -> None:
     sys.stdout.flush()
 
 
-def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None = None) -> None:
+def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None = None, reader=None) -> None:
     if proc.stdout is None:
         return
+    reader = reader or _new_reader()
     try:
         with open(log_file, "ab", buffering=0) as log_fh:
             while True:
@@ -55,6 +77,11 @@ def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None =
                     break
                 if isinstance(chunk, str):
                     chunk = chunk.encode("utf-8", errors="replace")
+                try:
+                    if reader.consume(chunk):
+                        continue
+                except (ValueError, TypeError, RecursionError):
+                    pass
                 log_fh.write(chunk)
                 try:
                     live.consume_line(chunk, generation)
@@ -62,6 +89,7 @@ def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None =
                     pass
                 _write_stdout(chunk)
     finally:
+        reader.finish()
         try:
             proc.stdout.close()
         except (AttributeError, OSError):
@@ -142,7 +170,9 @@ def start() -> dict:
             )
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
-        _log_thread = threading.Thread(target=_tee_output, args=(_proc, LOG_FILE, generation), daemon=True)
+        _log_thread = threading.Thread(
+            target=_tee_output, args=(_proc, LOG_FILE, generation, _new_reader()), daemon=True
+        )
         _log_thread.start()
         _last_exit = None
         return {"ok": True, "running": True, "pid": _proc.pid}

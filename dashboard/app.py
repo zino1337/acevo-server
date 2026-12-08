@@ -64,8 +64,8 @@ def check_basic_auth(header: str | None, user: str, password: str) -> bool:
     except (ValueError, UnicodeDecodeError):
         return False
     got_user, _, got_pass = decoded.partition(":")
-    user_ok = hmac.compare_digest(got_user, user or "")
-    pass_ok = hmac.compare_digest(got_pass, password)
+    user_ok = hmac.compare_digest(got_user.encode(), (user or "").encode())
+    pass_ok = hmac.compare_digest(got_pass.encode(), password.encode())
     return user_ok and pass_ok
 
 
@@ -309,6 +309,26 @@ def serve(config: DashboardConfig, host: str = "0.0.0.0", port: int = 8090) -> N
         )
     httpd = make_server(config, host, port)
 
+    from .leaderboard import Standings
+    from .leaderboard_http import LeaderboardServer
+
+    board = public = None
+    try:
+        admin = os.environ.get("LEADERBOARD_ADMIN_PASSWORD", "")
+        name = config_io.effective_runtime_form(config.config_path)["server"]["server_name"]
+        board = Standings(Path("/data/leaderboard.sqlite3"), name, bool(admin))
+        server_control.standings = board
+        public = LeaderboardServer(
+            (host, int(os.environ.get("LEADERBOARD_PORT") or 8091)),
+            board,
+            os.environ.get("LEADERBOARD_USER", "viewer"),
+            os.environ.get("LEADERBOARD_PASSWORD", ""),
+            admin,
+        )
+        threading.Thread(target=public.serve_forever, daemon=True).start()
+    except Exception as exc:
+        print(f"WARNING: Leaderboard unavailable: {exc}", file=sys.stderr)
+
     def _shutdown(_signum, _frame):
         print("Shutting down: stopping server process ...", file=sys.stderr)
         try:
@@ -328,3 +348,9 @@ def serve(config: DashboardConfig, host: str = "0.0.0.0", port: int = 8090) -> N
         httpd.serve_forever()
     finally:
         httpd.server_close()
+        if public is not None:
+            public.shutdown()
+            public.server_close()
+        if board is not None:
+            server_control.standings = None
+            board.close()

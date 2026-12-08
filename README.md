@@ -73,12 +73,29 @@ official file is imported without the Dashboard extension, the switch is kept Of
 
 `SERVER_TCP_PORT` and `SERVER_UDP_PORT` can be changed, but both must use the same port value or clients cannot connect.
 
-| Port   | Protocol | Default | Purpose           |
-| ------ | -------- | ------- | ----------------- |
-| `9700` | TCP      | yes     | Server TCP port   |
-| `9700` | UDP      | yes     | Server UDP port   |
-| `8080` | TCP      | yes     | HTTP/listing port |
-| `8090` | TCP      | yes     | Web dashboard     |
+| Port   | Protocol | Default | Purpose              |
+| ------ | -------- | ------- | -------------------- |
+| `9700` | TCP      | yes     | Server TCP port      |
+| `9700` | UDP      | yes     | Server UDP port      |
+| `8080` | TCP      | yes     | HTTP/listing port    |
+| `8090` | TCP      | yes     | Web dashboard        |
+| `8091` | TCP      | no      | Practice leaderboard |
+
+## Practice leaderboard
+
+Uncomment the leaderboard port mapping under `ports` in your Compose file and run `docker compose up -d`.
+Open **`http://<host>:8091`** to see valid Practice personal bests as the game confirms them.
+Each driver and car has one best per track and layout. The container keeps the times in `/data/leaderboard.sqlite3`.
+
+| Variable                     | Default  | Purpose                                                                                                  |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `LEADERBOARD_PORT`           | `8091`   | Leaderboard listener and optional host port.                                                             |
+| `LEADERBOARD_USER`           | `viewer` | Username for password-protected viewing.                                                                 |
+| `LEADERBOARD_PASSWORD`       | empty    | Viewer password. Leave empty for public viewing.                                                         |
+| `LEADERBOARD_ADMIN_PASSWORD` | empty    | Enables the lock on the same page. An admin can remove a time or reset the selected layout for all cars. |
+
+Both passwords work over plain HTTP. Use a TLS reverse proxy for encrypted transport.
+`SERVER_SPECTATOR_PASSWORD` controls spectators inside the game. The web dashboard has its own credentials.
 
 ## Web Dashboard
 

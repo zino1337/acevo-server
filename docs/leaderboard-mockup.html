@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Leaderboard</title>
+    <style>
+      /* Token names and values follow dashboard/static/theme.css. The live page self-hosts Roboto and Roboto Mono. */
+      :root {
+        --sans: "Roboto", "Segoe UI", system-ui, sans-serif;
+        --mono: "Roboto Mono", ui-monospace, monospace;
+        color-scheme: light;
+        --md-sys-color-primary: #6750a4;
+        --md-sys-color-on-primary: #ffffff;
+        --md-sys-color-primary-container: #eaddff;
+        --md-sys-color-secondary-container: #e8def8;
+        --md-sys-color-on-secondary-container: #1d192b;
+        --md-sys-color-tertiary-container: #ffd8e4;
+        --md-sys-color-on-tertiary-container: #31111d;
+        --md-sys-color-error: #b3261e;
+        --md-sys-color-error-container: #f9dedc;
+        --md-sys-color-on-error-container: #410e0b;
+        --md-sys-color-background: #fffbfe;
+        --md-sys-color-on-surface: #1c1b1f;
+        --md-sys-color-on-surface-variant: #49454f;
+        --md-sys-color-outline: #79747e;
+        --md-sys-color-outline-variant: #cac4d0;
+        --md-sys-color-surface-container-low: #f7f2fa;
+        --md-sys-color-surface-container: #f3edf7;
+        --md-sys-color-surface-container-high: #ece6f0;
+        --md-sys-color-surface-container-highest: #e6e0e9;
+        --status-live: #2e7d32;
+        --status-stale: #ed6c02;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --md-sys-color-primary: #d0bcff;
+        --md-sys-color-on-primary: #381e72;
+        --md-sys-color-primary-container: #4f378b;
+        --md-sys-color-secondary-container: #4a4458;
+        --md-sys-color-on-secondary-container: #e8def8;
+        --md-sys-color-tertiary-container: #633b48;
+        --md-sys-color-on-tertiary-container: #ffd8e4;
+        --md-sys-color-error: #f2b8b5;
+        --md-sys-color-error-container: #8c1d18;
+        --md-sys-color-on-error-container: #f9dedc;
+        --md-sys-color-background: #1c1b1f;
+        --md-sys-color-on-surface: #e6e1e5;
+        --md-sys-color-on-surface-variant: #cac4d0;
+        --md-sys-color-outline: #938f99;
+        --md-sys-color-outline-variant: #49454f;
+        --md-sys-color-surface-container-low: #1d1b20;
+        --md-sys-color-surface-container: #211f26;
+        --md-sys-color-surface-container-high: #2b2930;
+        --md-sys-color-surface-container-highest: #36343b;
+        --status-live: #6bbf73;
+        --status-stale: #ffb74d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scrollbar-gutter: stable;
+      }
+      body {
+        margin: 0;
+        background: var(--md-sys-color-background);
+        color: var(--md-sys-color-on-surface);
+        font: 1rem/1.45 var(--sans);
+      }
+      .wrap {
+        width: min(960px, calc(100% - 40px));
+        margin-inline: auto;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: 2px;
+      }
+
+      /* Top app bar, as in the admin dashboard */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: var(--md-sys-color-surface-container);
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      }
+      .topbar .wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 60px;
+        padding-block: 8px;
+      }
+      .server {
+        margin: 0;
+        min-width: 0;
+        font-size: 1.15rem;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chip {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface-container-highest);
+        font-size: 0.78rem;
+        font-weight: 500;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--status-live);
+      }
+      .chip.live .dot {
+        animation: pulse 2s ease-in-out infinite;
+      }
+      .chip.stale .dot {
+        background: var(--status-stale);
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      .theme {
+        margin-left: auto;
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        color: var(--md-sys-color-on-surface-variant);
+        cursor: pointer;
+      }
+      .theme svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+      }
+      .theme input {
+        appearance: none;
+        margin: 0;
+        width: 52px;
+        height: 32px;
+        cursor: pointer;
+        border: 2px solid var(--md-sys-color-outline);
+        border-radius: 16px;
+        background: var(--md-sys-color-surface-container-highest);
+        transition:
+          background-color 0.2s,
+          border-color 0.2s;
+      }
+      .theme input::before {
+        content: "";
+        display: block;
+        width: 16px;
+        height: 16px;
+        margin: 6px;
+        border-radius: 50%;
+        background: var(--md-sys-color-outline);
+        transition:
+          transform 0.2s,
+          width 0.2s,
+          height 0.2s,
+          margin 0.2s;
+      }
+      .theme input:checked {
+        background: var(--md-sys-color-primary);
+        border-color: var(--md-sys-color-primary);
+      }
+      .theme input:checked::before {
+        width: 24px;
+        height: 24px;
+        margin: 2px;
+        transform: translateX(20px);
+        background: var(--md-sys-color-on-primary);
+      }
+
+      main {
+        padding: 24px 0 40px;
+      }
+
+      /* Toolbar: outlined selects like the dashboard fields, admin reset on the right */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      .field {
+        position: relative;
+        display: block;
+        flex: 0 1 300px;
+        min-width: 0;
+      }
+      .field-label {
+        position: absolute;
+        top: -8px;
+        left: 12px;
+        z-index: 1;
+        padding: 0 4px;
+        background: var(--md-sys-color-background);
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.75rem;
+        line-height: 16px;
+        pointer-events: none;
+      }
+      .field::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: 18px;
+        margin-top: -2px;
+        pointer-events: none;
+        border: 5px solid transparent;
+        border-bottom: 0;
+        border-top-color: var(--md-sys-color-on-surface-variant);
+      }
+      .field select {
+        appearance: none;
+        width: 100%;
+        height: 56px;
+        padding: 0 44px 0 16px;
+        cursor: pointer;
+        border: 1px solid var(--md-sys-color-outline);
+        border-radius: 4px;
+        background: var(--md-sys-color-background);
+        color: var(--md-sys-color-on-surface);
+        font: inherit;
+        text-overflow: ellipsis;
+      }
+      .field select:hover {
+        border-color: var(--md-sys-color-on-surface);
+      }
+      .field select:focus-visible {
+        outline: none;
+        border: 2px solid var(--md-sys-color-primary);
+        padding-left: 15px;
+      }
+      .field:focus-within .field-label {
+        color: var(--md-sys-color-primary);
+      }
+      .field select:disabled {
+        cursor: default;
+        opacity: 0.38;
+      }
+      .entry-count {
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.85rem;
+      }
+      .toolbar-end {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-left: auto;
+        min-height: 56px;
+      }
+      .text-button {
+        min-height: 40px;
+        padding: 0 12px;
+        cursor: pointer;
+        border: 0;
+        border-radius: 20px;
+        background: transparent;
+        color: var(--md-sys-color-error);
+        font: 500 0.85rem var(--sans);
+      }
+      .text-button:hover {
+        background: var(--md-sys-color-surface-container-high);
+      }
+
+      /* Admin control: unobtrusive until signed in. Only rendered when moderation is enabled. */
+      .admin-toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 6px;
+        min-width: 36px;
+        height: 36px;
+        padding: 0 8px;
+        cursor: pointer;
+        border: 0;
+        border-radius: 18px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant);
+        font: 500 0.78rem var(--sans);
+        opacity: 0.45;
+      }
+      .admin-toggle:hover,
+      .admin-toggle:focus-visible,
+      .admin-toggle.on {
+        opacity: 1;
+      }
+      .admin-toggle.on {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
+      .admin-toggle svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+      }
+      dialog {
+        width: min(340px, calc(100% - 32px));
+        padding: 24px;
+        border: 0;
+        border-radius: 28px;
+        background: var(--md-sys-color-surface-container-high);
+        color: var(--md-sys-color-on-surface);
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.32);
+      }
+      dialog h2 {
+        margin: 0 0 20px;
+        font-size: 1.25rem;
+        font-weight: 400;
+      }
+      dialog .field {
+        display: block;
+      }
+      dialog .field-label {
+        background: var(--md-sys-color-surface-container-high);
+      }
+      dialog input {
+        width: 100%;
+        height: 56px;
+        padding: 0 16px;
+        border: 1px solid var(--md-sys-color-outline);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface);
+        font: inherit;
+      }
+      dialog input:focus-visible {
+        outline: none;
+        border: 2px solid var(--md-sys-color-primary);
+        padding-left: 15px;
+      }
+      dialog .field::after {
+        display: none;
+      }
+      .error {
+        min-height: 20px;
+        margin: 6px 16px 0;
+        color: var(--md-sys-color-error);
+        font-size: 0.78rem;
+      }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .actions button {
+        min-height: 40px;
+        padding: 0 16px;
+        cursor: pointer;
+        border: 0;
+        border-radius: 20px;
+        background: transparent;
+        color: var(--md-sys-color-primary);
+        font: 500 0.875rem var(--sans);
+      }
+      .actions button[type="submit"] {
+        padding: 0 24px;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+      }
+
+      .notice {
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
+        font-size: 0.85rem;
+      }
+
+      /* The standings: one container, like the admin Live driver list */
+      .board {
+        overflow: hidden;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        transition: opacity 0.3s;
+      }
+      .board.dim {
+        opacity: 0.55;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        padding: 10px 14px;
+        background: var(--md-sys-color-surface-container);
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      th.pos {
+        width: 64px;
+      }
+      th.car-col {
+        width: 34%;
+      }
+      th.lap-col {
+        width: 116px;
+      }
+      th.gap-col {
+        width: 100px;
+      }
+      th.act-col {
+        width: 52px;
+        padding: 0;
+      }
+      td {
+        padding: 11px 14px;
+        vertical-align: middle;
+      }
+      td.act {
+        padding: 0 8px 0 0;
+        text-align: right;
+      }
+      tbody tr + tr td {
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+      }
+      tbody tr:hover td {
+        background: var(--md-sys-color-surface-container-low);
+      }
+      .num {
+        text-align: right;
+      }
+      .rank {
+        display: inline-grid;
+        place-items: center;
+        min-width: 28px;
+        height: 28px;
+        padding: 0 6px;
+        border-radius: 14px;
+        font: 500 0.85rem var(--mono);
+        color: var(--md-sys-color-on-surface-variant);
+      }
+      .p1 .rank {
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+      }
+      .p2 .rank,
+      .p3 .rank {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
+      .driver {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .car,
+      .mobile-car {
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+      }
+      .mobile-car {
+        display: none;
+      }
+      .mod {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 0 6px;
+        border-radius: 6px;
+        vertical-align: 1px;
+        background: var(--md-sys-color-tertiary-container);
+        color: var(--md-sys-color-on-tertiary-container);
+        font-size: 0.66rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      .lap,
+      .gap {
+        font-family: var(--mono);
+        white-space: nowrap;
+      }
+      .lap {
+        font-weight: 500;
+      }
+      .p1 .lap {
+        color: var(--md-sys-color-primary);
+      }
+      .gap {
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.85rem;
+      }
+      .tag {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        vertical-align: 1px;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      tr.fresh td {
+        animation: fresh 6s ease-out both;
+      }
+      @keyframes fresh {
+        from {
+          background: var(--md-sys-color-primary-container);
+        }
+        to {
+          background: transparent;
+        }
+      }
+      .icon-button {
+        display: inline-grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        cursor: pointer;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+      .icon-button svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+      }
+      .icon-button:hover {
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
+      }
+      .empty {
+        display: grid;
+        justify-items: center;
+        gap: 4px;
+        padding: 40px 16px;
+        text-align: center;
+      }
+      .empty svg {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 6px;
+        fill: var(--md-sys-color-outline);
+      }
+      .empty strong {
+        font-weight: 500;
+      }
+      .empty span {
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.82rem;
+      }
+
+      /* Mockup only: not part of the live page */
+      .preview {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 32px;
+        padding: 12px 14px;
+        border: 1px dashed var(--md-sys-color-outline);
+        border-radius: 12px;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.82rem;
+      }
+      .preview strong {
+        margin-right: auto;
+        font-weight: 500;
+      }
+      .preview button {
+        min-height: 36px;
+        padding: 0 16px;
+        cursor: pointer;
+        border-radius: 18px;
+        border: 1px solid var(--md-sys-color-outline);
+        background: transparent;
+        color: var(--md-sys-color-primary);
+        font: 500 0.85rem var(--sans);
+      }
+      .preview button:hover {
+        background: var(--md-sys-color-surface-container-high);
+      }
+      .preview button[aria-pressed="true"] {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      @media (max-width: 640px) {
+        .wrap {
+          width: calc(100% - 24px);
+        }
+        .topbar .wrap {
+          min-height: 52px;
+          gap: 8px;
+        }
+        .server {
+          font-size: 1rem;
+        }
+        .theme svg {
+          display: none;
+        }
+        main {
+          padding-top: 18px;
+        }
+        .toolbar {
+          gap: 14px;
+        }
+        .field {
+          flex: 1 1 100%;
+        }
+        .toolbar-end {
+          margin-left: 0;
+          width: 100%;
+          justify-content: flex-end;
+          min-height: 0;
+        }
+        th,
+        td {
+          padding-inline: 8px;
+        }
+        th.pos {
+          width: 44px;
+        }
+        th.lap-col {
+          width: 92px;
+        }
+        th.gap-col {
+          width: 72px;
+        }
+        th.act-col {
+          width: 44px;
+        }
+        td.act {
+          padding-right: 4px;
+        }
+        .car-col {
+          display: none;
+        }
+        .mobile-car {
+          display: block;
+          margin-top: 1px;
+          font-size: 0.78rem;
+          font-weight: 400;
+        }
+        .rank {
+          min-width: 24px;
+          height: 24px;
+          font-size: 0.78rem;
+        }
+        .gap {
+          font-size: 0.78rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <h1 class="server" id="server-name"></h1>
+        <span class="chip live" id="status"><span class="dot"></span><span id="status-text">Live</span></span>
+        <label class="theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"
+            />
+          </svg>
+          <span class="sr">Dark mode</span>
+          <input id="theme-switch" type="checkbox" role="switch" />
+        </label>
+        <button type="button" class="admin-toggle" id="admin-toggle" aria-label="Admin sign-in" title="Admin">
+          <svg viewBox="0 0 24 24" aria-hidden="true" id="lock-icon">
+            <path
+              d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"
+            />
+          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" id="unlock-icon" hidden>
+            <path
+              d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h2c0-1.66 1.34-3 3-3s3 1.34 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"
+            />
+          </svg>
+          <span id="admin-label" hidden>Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <h2 class="sr">Personal bests</h2>
+      <div class="toolbar">
+        <label class="field"
+          ><span class="field-label">Track / layout</span
+          ><select id="track"></select
+        ></label>
+        <label class="field"
+          ><span class="field-label">Car</span
+          ><select id="car"></select
+        ></label>
+        <div class="toolbar-end">
+          <span class="entry-count" id="entry-count"></span>
+          <button type="button" class="text-button admin" id="reset" hidden>Reset leaderboard</button>
+        </div>
+      </div>
+
+      <p class="notice" id="stale" role="status" hidden>
+        Connection lost. Showing the last known standings while reconnecting.
+      </p>
+      <div class="board" id="board">
+        <table id="table">
+          <caption class="sr">
+            Fastest valid Practice lap per driver and car on the selected layout
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="pos">Pos</th>
+              <th scope="col">Driver</th>
+              <th scope="col" class="car-col">Car</th>
+              <th scope="col" class="num lap-col">Best lap</th>
+              <th scope="col" class="num gap-col">Gap</th>
+              <th scope="col" class="act-col admin" hidden><span class="sr">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6zm3.6 8h-3.4l-.4-2H7V6h5.4l.4 2H18v6z" />
+          </svg>
+          <strong>No valid laps on this layout yet.</strong>
+          <span>Times appear here as soon as the game confirms a valid Practice lap.</span>
+        </div>
+      </div>
+      <p class="sr" id="announce" aria-live="polite"></p>
+      <noscript>Enable JavaScript to view the leaderboard.</noscript>
+
+      <aside class="preview" aria-label="Mockup controls">
+        <strong>Mockup only · admin password: admin</strong>
+        <button type="button" id="demo-best">Simulate new best</button>
+        <button type="button" id="demo-offline">Simulate connection loss</button>
+      </aside>
+
+      <dialog id="login" aria-labelledby="login-title">
+        <form id="login-form">
+          <h2 id="login-title">Admin sign-in</h2>
+          <label class="field"
+            ><span class="field-label">Password</span
+            ><input id="password" type="password" autocomplete="current-password" required
+          /></label>
+          <p class="error" id="login-error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="login-cancel">Cancel</button>
+            <button type="submit">Sign in</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+
+    <script>
+      // Static preview data in the shape of the live snapshot. Entry ids are opaque row ids, never player ids.
+      const preview = {
+        server_name: "Sunday Drivers Club",
+        current_layout: "suzuka-gp",
+        layouts: [
+          {
+            id: "suzuka-gp",
+            track: "Suzuka",
+            layout: "GP",
+            entries: [
+              { id: 1, nickname: "Mira Stern", car: "KTM X-Bow GT2", ms: 125384 },
+              { id: 2, nickname: "Luca Kern", car: "KTM X-Bow GT2", ms: 126007 },
+              { id: 3, nickname: "Tom Haas", car: "KTM X-Bow GT2", ms: 126007 },
+              { id: 4, nickname: "Noa Weber", car: "KTM X-Bow GT4", ms: 132860 },
+              { id: 5, nickname: "Mira Stern", car: "KTM X-Bow GT4", ms: 133116 },
+              { id: 6, nickname: "Jona Beck", car: "Abarth 1000 TCR", is_mod: true, ms: 141220 },
+              { id: 7, nickname: "Lene Vogt", car: "Volkswagen Golf R", ms: 145493 },
+            ],
+          },
+          // Accepted time from the staging measurement (design.md). The nickname is anonymized.
+          {
+            id: "suzuka-east",
+            track: "Suzuka",
+            layout: "East",
+            entries: [{ id: 8, nickname: "Demo Driver", car: "KTM X-Bow GT2", ms: 62454 }],
+          },
+          { id: "brands-hatch-indy", track: "Brands Hatch", layout: "Indy", entries: [] },
+        ],
+      };
+
+      const FRESH_MS = 6000;
+      const byId = (id) => document.getElementById(id);
+      const track = byId("track");
+      const car = byId("car");
+      const rows = byId("rows");
+      const freshAt = new Map();
+      let admin = false;
+      let freshTimer = 0;
+
+      const lapTime = (ms) =>
+        Math.floor(ms / 60000) +
+        ":" +
+        String(Math.floor(ms / 1000) % 60).padStart(2, "0") +
+        "." +
+        String(ms % 1000).padStart(3, "0");
+      const gapTime = (ms) => (ms ? "+" + (ms / 1000).toFixed(3) : "—");
+      const selectedLayout = () => preview.layouts[track.selectedIndex];
+      const shownEntries = () =>
+        selectedLayout()
+          .entries.filter((entry) => !car.value || entry.car === car.value)
+          .sort((a, b) => a.ms - b.ms || a.nickname.localeCompare(b.nickname));
+
+      function addCell(row, className, value) {
+        const cell = row.insertCell();
+        cell.className = className;
+        if (value !== undefined) cell.textContent = value;
+        return cell;
+      }
+      function span(className, text) {
+        const element = document.createElement("span");
+        element.className = className;
+        element.textContent = text;
+        return element;
+      }
+      function carLabel(entry, className) {
+        const label = span(className, entry.car);
+        if (entry.is_mod) label.append(span("mod", "MOD"));
+        return label;
+      }
+
+      function render() {
+        const entries = shownEntries();
+        const cars = new Set(entries.map((entry) => entry.car)).size;
+        byId("entry-count").textContent =
+          entries.length +
+          (entries.length === 1 ? " entry" : " entries") +
+          " · " +
+          cars +
+          (cars === 1 ? " car" : " cars");
+        const now = Date.now();
+        byId("server-name").textContent = preview.server_name;
+        document.title = [preview.server_name, "Leaderboard"].filter(Boolean).join(" · ");
+        byId("table").hidden = !entries.length;
+        byId("empty").hidden = Boolean(entries.length);
+        for (const element of document.querySelectorAll(".admin")) element.hidden = !admin;
+        byId("reset").hidden = !admin || !selectedLayout().entries.length;
+
+        rows.replaceChildren();
+        let rank = 0;
+        entries.forEach((entry, i) => {
+          if (i === 0 || entry.ms !== entries[i - 1].ms) rank = i + 1;
+          const row = rows.insertRow();
+          if (rank <= 3) row.classList.add("p" + rank);
+          addCell(row, "pos").append(span("rank", rank));
+
+          const driver = addCell(row, "driver", entry.nickname);
+          const age = now - (freshAt.get(entry.id) ?? -Infinity);
+          const fresh = age < FRESH_MS;
+          if (fresh) driver.append(span("tag", "New best"));
+          driver.append(carLabel(entry, "mobile-car"));
+          addCell(row, "car-col").append(carLabel(entry, "car"));
+          addCell(row, "num lap", lapTime(entry.ms));
+          addCell(row, "num gap", gapTime(entry.ms - entries[0].ms));
+          if (admin) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "icon-button";
+            remove.title = "Remove entry";
+            remove.setAttribute("aria-label", "Remove " + entry.nickname + ", " + entry.car);
+            remove.innerHTML =
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5-1-1h-5l-1 1H5v2h14V4h-3.5z"/></svg>';
+            remove.addEventListener("click", () => removeEntry(entry));
+            addCell(row, "act").append(remove);
+          }
+          if (fresh) {
+            // Continue the highlight where it was if the table re-renders during it.
+            row.classList.add("fresh");
+            for (const cell of row.cells) cell.style.animationDelay = -age + "ms";
+          }
+        });
+      }
+
+      function selectLayout() {
+        const previous = car.value;
+        const models = [...new Set(selectedLayout().entries.map((entry) => entry.car))].sort();
+        car.replaceChildren(new Option("All cars", ""));
+        for (const model of models) car.add(new Option(model, model));
+        car.value = models.includes(previous) ? previous : "";
+        car.disabled = !models.length;
+        render();
+      }
+
+      // Admin view: one click removes an entry; only the layout reset asks first.
+      function removeEntry(entry) {
+        const layout = selectedLayout();
+        layout.entries = layout.entries.filter((other) => other !== entry);
+        selectLayout();
+      }
+      byId("reset").addEventListener("click", () => {
+        const layout = selectedLayout();
+        if (
+          !confirm(
+            "Reset the " +
+              layout.track +
+              " · " +
+              layout.layout +
+              " leaderboard? All " +
+              layout.entries.length +
+              " times for all cars are removed.",
+          )
+        )
+          return;
+        layout.entries = [];
+        selectLayout();
+      });
+
+      // Theme: follows the system until the visitor picks one, like the admin dashboard.
+      const themeSwitch = byId("theme-switch");
+      function setTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        themeSwitch.checked = theme === "dark";
+      }
+      let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const saved = localStorage.getItem("acevo-theme");
+        if (saved === "dark" || saved === "light") theme = saved;
+      } catch {
+        /* The standalone preview also works with browser storage disabled. */
+      }
+      setTheme(theme);
+      themeSwitch.addEventListener("change", () => {
+        const selected = themeSwitch.checked ? "dark" : "light";
+        setTheme(selected);
+        try {
+          localStorage.setItem("acevo-theme", selected);
+        } catch {
+          /* Storage is optional. */
+        }
+      });
+
+      preview.layouts.forEach((layout, i) => {
+        const name = layout.track + " · " + layout.layout;
+        const current = layout.id === preview.current_layout;
+        track.add(new Option(current ? name + " (current)" : name));
+        if (current) track.selectedIndex = i;
+      });
+      track.addEventListener("change", selectLayout);
+      car.addEventListener("change", render);
+      selectLayout();
+
+      // Mockup controls: show a live improvement, a lost connection and the admin view.
+      function setOnline(online) {
+        byId("status").className = "chip " + (online ? "live" : "stale");
+        byId("status-text").textContent = online ? "Live" : "Reconnecting";
+        byId("stale").hidden = online;
+        byId("board").classList.toggle("dim", !online);
+        byId("demo-offline").textContent = online ? "Simulate connection loss" : "Restore connection";
+      }
+      byId("demo-offline").addEventListener("click", () => setOnline(!byId("stale").hidden));
+
+      // Admin sign-in. The live page posts the password to /api/admin/login and keeps it in memory only;
+      // every write repeats it in the X-Leaderboard-Admin header. A reload signs out.
+      const login = byId("login");
+      function setAdmin(on) {
+        admin = on;
+        const toggle = byId("admin-toggle");
+        toggle.classList.toggle("on", on);
+        toggle.setAttribute("aria-label", on ? "Sign out of admin" : "Admin sign-in");
+        toggle.title = on ? "Sign out" : "Admin";
+        byId("lock-icon").toggleAttribute("hidden", on);
+        byId("unlock-icon").toggleAttribute("hidden", !on);
+        byId("admin-label").hidden = !on;
+        render();
+      }
+      byId("admin-toggle").addEventListener("click", () => {
+        if (admin) return setAdmin(false);
+        byId("password").value = "";
+        byId("login-error").textContent = "";
+        login.showModal();
+      });
+      login.addEventListener("close", () => {
+        byId("password").value = "";
+      });
+      byId("login-cancel").addEventListener("click", () => login.close());
+      byId("login-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (byId("password").value !== "admin") {
+          byId("login-error").textContent = "Wrong password.";
+          byId("password").select();
+          return;
+        }
+        login.close();
+        setAdmin(true);
+      });
+      byId("demo-best").addEventListener("click", () => {
+        // The runner-up beats the leader by 0.271 s; a lone driver improves by 0.412 s.
+        const shown = shownEntries();
+        const changed = shown[1] ?? shown[0];
+        if (!changed) return;
+        changed.ms = shown[1] ? shown[0].ms - 271 : changed.ms - 412;
+        freshAt.set(changed.id, Date.now());
+        byId("announce").textContent = "New best: " + changed.nickname + ", " + lapTime(changed.ms);
+        render();
+        clearTimeout(freshTimer);
+        freshTimer = setTimeout(render, FRESH_MS);
+      });
+    </script>
+  </body>
+</html>

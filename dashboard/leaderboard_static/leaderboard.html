@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Leaderboard</title>
+    <link rel="stylesheet" href="/leaderboard.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <h1 class="server" id="server-name"></h1>
+        <span class="chip live" id="status"><span class="dot"></span><span id="status-text">Connecting</span></span>
+        <label class="theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"
+            />
+          </svg>
+          <span class="sr">Dark mode</span>
+          <input id="theme-switch" type="checkbox" role="switch" />
+        </label>
+        <button type="button" class="admin-toggle" id="admin-toggle" hidden aria-label="Admin sign-in" title="Admin">
+          <svg viewBox="0 0 24 24" aria-hidden="true" id="lock-icon">
+            <path
+              d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"
+            />
+          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" id="unlock-icon" hidden>
+            <path
+              d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h2c0-1.66 1.34-3 3-3s3 1.34 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"
+            />
+          </svg>
+          <span id="admin-label" hidden>Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <h2 class="sr">Personal bests</h2>
+      <div class="toolbar">
+        <label class="field"
+          ><span class="field-label">Track / layout</span
+          ><select id="track"></select
+        ></label>
+        <label class="field"
+          ><span class="field-label">Car</span
+          ><select id="car"></select
+        ></label>
+        <div class="toolbar-end">
+          <span class="entry-count" id="entry-count"></span>
+          <button type="button" class="text-button admin" id="reset" hidden>Reset leaderboard</button>
+        </div>
+      </div>
+
+      <p class="notice" id="stale" role="status" hidden>
+        Connection lost. Showing the last known standings while reconnecting.
+      </p>
+      <p class="error" id="action-error" role="alert" hidden></p>
+      <div class="board" id="board" hidden>
+        <table id="table">
+          <caption class="sr">
+            Fastest valid Practice lap per driver and car on the selected layout
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="pos">Pos</th>
+              <th scope="col">Driver</th>
+              <th scope="col" class="car-col">Car</th>
+              <th scope="col" class="num lap-col">Best lap</th>
+              <th scope="col" class="num gap-col">Gap</th>
+              <th scope="col" class="act-col admin" hidden><span class="sr">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6zm3.6 8h-3.4l-.4-2H7V6h5.4l.4 2H18v6z" />
+          </svg>
+          <strong>No valid laps on this layout yet.</strong>
+          <span>Times appear here as soon as the game confirms a valid Practice lap.</span>
+        </div>
+      </div>
+      <p class="sr" id="announce" aria-live="polite"></p>
+      <noscript>Enable JavaScript to view the leaderboard.</noscript>
+
+      <dialog id="login" aria-labelledby="login-title">
+        <form id="login-form">
+          <h2 id="login-title">Admin sign-in</h2>
+          <label class="field"
+            ><span class="field-label">Password</span
+            ><input id="password" type="password" autocomplete="current-password" required
+          /></label>
+          <p class="error" id="login-error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="login-cancel">Cancel</button>
+            <button type="submit">Sign in</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+
+    <script src="/leaderboard.js"></script>
+  </body>
+</html>
