@@ -93,6 +93,66 @@ class RecordsTests(unittest.TestCase):
     def snapshot(self):
         return json.loads(self.board.snapshot[1])
 
+    def test_discord_only_announces_a_committed_overall_record(self):
+        hook = "https://discord.com/api/webhooks/123/example"
+        self.board.submit("discord", {"url": hook, "announce_first": False}, wait=True)
+        with patch("dashboard.discord_records._send") as send:
+            for layout, driver, lap in [
+                (LAYOUT, "A", 62454),
+                (("Suzuka", "GP"), "B", 30000),
+                (LAYOUT, "B", 64000),
+                (LAYOUT, "B", 62454),
+                (LAYOUT, "B", 58809),
+                (LAYOUT, "B", 58809),
+            ]:
+                self.board.submit("best", (*layout, driver, "GT2", driver, lap), wait=True)
+            self.board.submit("discord", {"enabled": False}, wait=True)
+            self.board.submit("best", (*LAYOUT, "B", "GT2", "B", 58000), wait=True)
+            self.board.submit("reset", LAYOUT, wait=True)
+            self.board.discord.sender.submit(lambda: None).result()
+            send.assert_called_once_with(hook, "New track record by B!\n0:58.809 at Suzuka East in the GT2.")
+        self.assertNotIn(hook.encode(), self.board.snapshot[1])
+        reopened = Standings(self.db, "Test", True)
+        try:
+            self.assertEqual(reopened.discord.status(), {"configured": True, "enabled": False, "announce_first": False})
+        finally:
+            reopened.close()
+
+    def test_first_record_setting_after_reset(self):
+        self.board.submit("discord", {"url": "https://discord.com/api/webhooks/123/example"}, wait=True)
+        with patch("dashboard.discord_records._send") as send:
+            for first in (True, False):
+                self.board.submit("discord", {"announce_first": first}, wait=True)
+                self.board.submit("reset", LAYOUT, wait=True)
+                for lap in (62000, 62000, 61000):
+                    self.board.submit("best", (*LAYOUT, "A", "GT2", "A", lap), wait=True)
+                self.board.discord.sender.submit(lambda: None).result()
+                self.assertEqual(send.call_count, 2 if first else 1)
+                send.reset_mock()
+
+    def test_discord_failure_isolated_from_standings(self):
+        hook = "https://discord.com/api/webhooks/123/example"
+        self.board.submit("discord", {"url": hook}, wait=True)
+        gate, entered = threading.Event(), threading.Event()
+
+        def delayed(*args, **kwargs):
+            entered.set()
+            gate.wait(3)
+            raise TimeoutError()
+
+        with patch("dashboard.discord_records.http.client.HTTPSConnection") as conn:
+            conn.return_value.request.side_effect = delayed
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                for lap in (61000, 60000):
+                    self.board.submit("best", (*LAYOUT, "A", "GT2", "A", lap), wait=True)
+                self.assertTrue(entered.wait(2))
+                self.assertEqual(self.snapshot()["layouts"][0]["entries"][0]["lap_ms"], 60000)
+                self.board.submit("discord", {"enabled": False}, wait=True)
+                gate.set()
+                self.board.discord.sender.submit(lambda: None).result()
+            self.assertIn("could not be delivered", errors.getvalue())
+            self.assertNotIn(hook, errors.getvalue())
+
     def test_storage_and_snapshot(self):
         self.board.cars = {"a": {"display_name": "Example car", "is_mod": True}}
         for player, model, nick, ms in [
@@ -117,6 +177,27 @@ class RecordsTests(unittest.TestCase):
         self.assertEqual(self.snapshot()["layouts"][0]["entries"], rows)
         self.assertEqual(self.snapshot()["server_name"], "New name")
         self.assertIsNone(self.snapshot()["current_layout"])
+
+    def test_existing_runtime_ids_and_uninstalled_mods_have_readable_labels_on_startup(self):
+        names = {
+            "ks_ktm_x_bow_gt2": "KTM X-Bow GT2",
+            "ks_alfa_romeo_75_turbo_evo": "Alfa Romeo 75 Turbo Evoluzione",
+            "ks_audi_r8_lms_gt3_evo_2": "Audi R8 LMS GT3 Evo II",
+            "custom_club_gt4": "Custom Club GT4",
+        }
+        with sqlite3.connect(self.db) as db:
+            for model in names:
+                db.execute(
+                    "INSERT INTO bests(track,layout,player_id,car_model,nickname,car_name,is_mod,lap_ms) "
+                    "VALUES('Track','East','A',?,'Driver',?,0,60000)",
+                    (model, model),
+                )
+        restarted = Standings(self.db, "Test", True)
+        try:
+            rows = json.loads(restarted.snapshot[1])["layouts"][0]["entries"]
+            self.assertCountEqual([row["car"] for row in rows], names.values())
+        finally:
+            restarted.close()
 
     def test_refresh_display_names_of_existing_rows_without_changing_records(self):
         for model, old_name in [
@@ -224,6 +305,17 @@ class ListenerTests(unittest.TestCase):
             self.server.admin = ""
             self.assertEqual(self.request("POST", path, self.both, body)[0], 403)
             self.server.admin = "admin"
+
+    def test_discord_settings_require_admin_and_never_serve_a_saved_url(self):
+        path = "/api/admin/discord"
+        hook = "https://discord.com/api/webhooks/123/example"
+        self.assertEqual(self.request("POST", path, self.basic, {"url": hook})[0], 403)
+        status, _, body = self.request("POST", path, self.both, {"url": hook})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"configured": True, "enabled": True, "announce_first": True})
+        self.assertEqual(self.request("POST", path, self.both, {"url": "https://example.org"})[0], 400)
+        self.assertEqual(self.request("POST", path, self.both, {})[2], body)
+        self.assertNotIn(hook.encode(), self.request("GET", "/api/leaderboard", self.basic)[2])
 
     def test_assets_and_cache(self):
         self.assertEqual(self.request("GET", "/")[0], 401)

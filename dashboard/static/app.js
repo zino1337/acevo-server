@@ -3,6 +3,7 @@
 // saved config, renders the form, validates live, and drives the server via the API.
 
 import "./vendor/material-web.js";
+import { bindDiscordSettings } from "./discord-settings.js";
 import {
   MOD_UPLOAD_PROXY_LIMIT_MESSAGE,
   carPerformanceLabel,
@@ -2121,6 +2122,7 @@ async function init() {
   savedForm = JSON.stringify(buildForm());
   if (restoreCarWorkspace(activeConfigPath)) renderCars();
   wireControls();
+  bindDiscordSettings((changes) => api.post("/api/discord", changes));
   setActiveView("config");
 
   runValidate();

@@ -1,3 +1,5 @@
+import { bindDiscordSettings } from "/static/discord-settings.js";
+
 const FRESH_MS = 6000;
 const byId = (id) => document.getElementById(id);
 const track = byId("track");
@@ -257,6 +259,14 @@ function setReveal(on) {
   byId("eye-icon").toggleAttribute("hidden", on);
   byId("eye-off-icon").toggleAttribute("hidden", !on);
 }
+bindDiscordSettings(async (changes) => {
+  const response = await requestAdmin("discord", password, changes);
+  if (response.status === 403) {
+    setAdmin("");
+    throw new Error("Sign in again.");
+  }
+  return response.json();
+});
 byId("reveal").addEventListener("click", () => {
   setReveal(byId("password").type === "password");
   byId("password").focus();

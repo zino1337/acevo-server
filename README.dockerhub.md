@@ -17,7 +17,7 @@ Full README: https://github.com/zino1337/acevo-server
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
-- Live Practice leaderboard with best laps by driver, car and track
+- Live Practice leaderboard with optional Discord track record announcements
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -102,7 +102,7 @@ each driver's best valid Practice lap per car. Start typing a driver's name to f
 New bests appear live and are saved in `/data/leaderboard.sqlite3`.
 
 Viewing is public by default. Set `LEADERBOARD_PASSWORD` to require a login (default username `viewer`). Set `LEADERBOARD_ADMIN_PASSWORD`
-to let admins remove a time or reset the selected leaderboard.
+to let admins remove a time or reset the selected leaderboard. Open Discord settings in either admin view to connect your channel.
 
 ## Mod Support
 

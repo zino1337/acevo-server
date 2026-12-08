@@ -351,7 +351,7 @@ dialog .field {
 dialog .field-label {
   background: var(--md-sys-color-surface-container-high);
 }
-dialog input {
+#login input {
   width: 100%;
   height: 56px;
   padding: 0 16px;
@@ -361,7 +361,7 @@ dialog input {
   color: var(--md-sys-color-on-surface);
   font: inherit;
 }
-dialog input:focus-visible {
+#login input:focus-visible {
   outline: none;
   border: 2px solid var(--md-sys-color-primary);
   padding-left: 15px;

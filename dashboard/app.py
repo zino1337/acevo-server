@@ -230,6 +230,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         form = body.get("form", body) if isinstance(body, dict) else {}
         name = body.get("name") if isinstance(body, dict) else None
         try:
+            if route == "/api/discord":
+                if self.headers.get_content_type() != "application/json":
+                    return self._send_json({"error": "JSON required."}, 400)
+                if server_control.standings is None:
+                    return self._send_json({"error": "Leaderboard unavailable."}, 503)
+                try:
+                    settings = server_control.standings.submit("discord", body, wait=True)
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, 400)
+                return self._send_json(settings)
             if route == "/api/mods/upload/start":
                 if not isinstance(body, dict):
                     return self._send_json({"error": "JSON body must be an object"}, 400)

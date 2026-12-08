@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from .app import check_basic_auth, _content_type
 
 _DIR = Path(__file__).with_name("leaderboard_static")
-_ADMIN = {"/api/admin/login", "/api/admin/remove", "/api/admin/reset"}
+_ADMIN = {"/api/admin/login", "/api/admin/remove", "/api/admin/reset", "/api/admin/discord"}
 
 
 class LeaderboardServer(ThreadingHTTPServer):
@@ -23,6 +23,8 @@ class LeaderboardServer(ThreadingHTTPServer):
             if file.is_file():
                 route = "/" if file.name == "leaderboard.html" else "/" + file.relative_to(_DIR).as_posix()
                 self.assets[route] = (_content_type(file.name), file.read_bytes())
+        for name in ("discord-settings.js", "discord-settings.css"):
+            self.assets["/static/" + name] = (_content_type(name), (_DIR.parent / "static" / name).read_bytes())
         super().__init__(address, Handler)
 
     def process_request(self, request, address):
@@ -104,6 +106,12 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(data, dict):
                 return self.reply(400)
+            if route == "/api/admin/discord":
+                try:
+                    settings = srv.board.submit("discord", data, wait=True)
+                except ValueError as exc:
+                    return self.reply(400, json.dumps({"error": str(exc)}).encode(), "application/json")
+                return self.reply(200, json.dumps(settings).encode(), "application/json")
             if route.endswith("/remove"):
                 row = data.get("id")
                 if type(row) is not int or not 0 < row < 2**63:

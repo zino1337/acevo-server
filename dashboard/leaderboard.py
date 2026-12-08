@@ -4,12 +4,14 @@ import hashlib
 import json
 from os.path import commonprefix
 import queue
+import re
 import sqlite3
 import sys
 import threading
 from concurrent.futures import Future
 
 from . import metadata
+from .discord_records import DiscordRecords
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS bests (
@@ -36,6 +38,7 @@ class Standings:
         self.layout = None
         self.queue = queue.SimpleQueue()
         self.cars = {}
+        self.discord = DiscordRecords()
         self.ready = Future()
         self.thread = threading.Thread(target=self._run, name="leaderboard-writer", daemon=True)
         self.thread.start()
@@ -50,14 +53,32 @@ class Standings:
     def close(self):
         self.submit("stop")
         self.thread.join()
+        self.discord.close()
+
+    def _car_name(self, model, stored_name=""):
+        display = self.cars.get(model, {}).get("display_name")
+        for label in (display, stored_name):
+            if label and label != model:
+                return label.partition(" - ")[0].strip()
+        if "_" not in model:
+            return model or "Unknown car"
+        # A removed or future mod may have only a runtime identifier left.
+        words = re.sub(r"_mech_\d+$", "", model.removeprefix("ks_").removeprefix("preset_")).split("_")
+        return (
+            " ".join(
+                word.upper() if any(ch.isdigit() for ch in word) else word[:1].upper() + word[1:]
+                for word in words
+                if word
+            )
+            or "Unknown car"
+        )
 
     def _publish(self, db):
         layouts = {self.layout: []} if self.layout else {}
         for track, layout, row_id, nick, model, stored_name, mod, lap in db.execute(
             "SELECT track,layout,id,nickname,car_model,car_name,is_mod,lap_ms FROM bests ORDER BY track,layout,lap_ms,id"
         ):
-            display_name = self.cars.get(model, {}).get("display_name") or stored_name or model
-            car = display_name.partition(" - ")[0].strip() or model
+            car = self._car_name(model, stored_name)
             layouts.setdefault((track, layout), []).append(
                 dict(id=row_id, nickname=nick, car=car, is_mod=bool(mod), lap_ms=lap)
             )
@@ -103,7 +124,7 @@ class Standings:
                 car = self.cars.get(model, {})
                 cursor = db.execute(
                     _UPSERT,
-                    (track, layout, player, model, nick, car.get("display_name", model), bool(car.get("is_mod")), lap),
+                    (track, layout, player, model, nick, self._car_name(model), bool(car.get("is_mod")), lap),
                 )
             elif op == "remove":
                 cursor = db.execute("DELETE FROM bests WHERE id=?", (data,))
@@ -118,6 +139,8 @@ class Standings:
             db = sqlite3.connect(self.path)
             db.execute("PRAGMA journal_mode=WAL")
             db.execute(_SCHEMA)
+            self.discord.load(db)
+            self._apply(db, "models", None)
             self._publish(db)
         except Exception as exc:
             self.ready.set_exception(exc)
@@ -129,8 +152,23 @@ class Standings:
                 if op == "stop":
                     break
                 try:
+                    if op == "discord":
+                        settings = self.discord.configure(db, data)
+                        if result is not None:
+                            result.set_result(settings)
+                        continue
+                    url, enabled, first = self.discord.settings
+                    announce = False
+                    if op == "best" and enabled:
+                        previous = db.execute(
+                            "SELECT MIN(lap_ms) FROM bests WHERE track=? AND layout=?", data[:2]
+                        ).fetchone()[0]
+                        announce = first if previous is None else data[-1] < previous
                     if self._apply(db, op, data):
                         self._publish(db)
+                        if announce:
+                            track, layout, _, model, nick, lap = data
+                            self.discord.announce(url, track, layout, nick, self._car_name(model), lap)
                     if result is not None:
                         result.set_result(None)
                 except Exception as exc:

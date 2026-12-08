@@ -18,7 +18,7 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
-- Leaderboard
+- Leaderboard with optional Discord track record announcements
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -105,6 +105,7 @@ You can filter by driver name, track and car. New best times appear live and sta
 
 The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
 Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.
+To post new track records to Discord, open Discord settings in the dashboard or the leaderboard admin view and paste your channel's webhook URL.
 
 ## Mod Support
 
@@ -146,7 +147,8 @@ Set or adjust in `.env` or in the docker compose file.
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                |
 | `DASHBOARD_PORT`                                 | `8090`                         | integer | Port the web dashboard listens on.                                                                             |
 | `DASHBOARD_USER`                                 | `admin`                        | string  | Web dashboard Basic Auth username.                                                                             |
-| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for removing times or resetting a leaderboard. Leave empty to disable admin access.                   |
+| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for leaderboard moderation and Discord settings. Leave empty to disable admin access.                 |
+| `LEADERBOARD_DISCORD_WEBHOOK_URL`                | empty                          | string  | Optional Discord webhook for track records. A URL saved in Discord settings takes priority.                    |
 | `LEADERBOARD_PASSWORD`                           | empty                          | string  | Password to view the leaderboard.                                                                              |
 | `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Uncomment the port mapping in your Compose file to enable access.                            |
 | `LEADERBOARD_USER`                               | `viewer`                       | string  | Username for password-protected leaderboard access.                                                            |

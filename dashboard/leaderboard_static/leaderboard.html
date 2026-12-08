@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <title>Leaderboard</title>
     <link rel="stylesheet" href="/leaderboard.css" />
+    <link rel="stylesheet" href="/static/discord-settings.css" />
   </head>
   <body>
     <header class="topbar">
@@ -54,6 +55,7 @@
           ><select id="car"></select
         ></label>
         <div class="toolbar-end admin" hidden>
+          <button type="button" class="text-button admin" id="discord-settings" hidden>Discord settings</button>
           <button type="button" class="text-button admin" id="reset" hidden>Reset leaderboard</button>
         </div>
       </div>
@@ -122,6 +124,6 @@
       </dialog>
     </main>
 
-    <script src="/leaderboard.js"></script>
+    <script type="module" src="/leaderboard.js"></script>
   </body>
 </html>
