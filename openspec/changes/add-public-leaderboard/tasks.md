@@ -24,7 +24,7 @@
 
 - [ ] 4.1 With two drivers in one Practice, measure from the native game's timestamp on the finish-line lap message to the first browser frame showing the corresponding improved row on a visible page. Match driver, car and lap time. Record clock offset and uncertainty before and after the test. Verify the two-second bound including uncertainty, the faster invalid lap stays excluded, and the records survive a container restart.
 - [x] 4.2 Run a Practice of at least 30 minutes with the chosen log setting. Confirm that `server.log` grows no faster than without it and that the dashboard stays responsive while a client holds idle connections on the leaderboard port.
-- [ ] 4.3 Configure a weekend with Practice followed by Qualifying on one layout. With a driver connected throughout, set a Practice best, then a faster lap in Qualifying. Confirm from `server.log` and the page that the Qualifying lap is neither stored nor announced and that the current layout marker clears. If the game logs no session change, record the evidence in `design.md` and fix the detection before closing this task.
+- [x] 4.3 Verify a Practice-to-Qualifying transition on one layout with a driver connected throughout. Fleet 5134 cleared the current layout marker and excluded a 52,959 ms Qualifying lap that would have beaten the stored 54,723 ms Practice best. See the timestamps in `design.md`. Announcement delivery is gated by task 6.1.
 
 ## 5. Polish the page
 

@@ -34,6 +34,8 @@ The 35-minute Practice configuration served the public page throughout the 30-mi
 
 With zero drivers connected, Fleet replaced the container and restored the five-minute Practice setting. The new Practice started at 14:19:57 UTC. The public snapshot retained the same row ID, driver, car and best of 54,723 ms on Suzuka East.
 
+In a second run on Suzuka East, one driver stayed connected through a Practice-to-Qualifying transition in the same KTM X-Bow GT2. The Practice lap was 55,476 ms at 14:52:22.947 UTC. At 14:54:35.264 the game logged `TimeAttackRemote Qualifying created`, and the public snapshot cleared `current_layout`. The Qualifying lap at 14:56:28.003 was 52,959 ms, faster than the stored 54,723 ms. The snapshot still showed 54,723 ms after the finish. This verifies the Practice-only filter. Chat delivery is covered separately below.
+
 ## Goals / Non-Goals
 
 Goals: a valid Practice personal best is visible on an open leaderboard page within two seconds of the finish line; bests survive session rotation and container restarts; the public port cannot harm the dashboard or the game server; the code stays small.
@@ -174,7 +176,7 @@ No stock server-originated message reached the client in this test. Sender limit
 - **The game's diagnostic format changes** → Only complete, attributed messages are used; anything else is ignored, never misread. The warning line makes the failure visible. The regression fixture pins the known format.
 - **A verdict is missed** (parse failure, crash mid-session) → That best is not recorded. Accepted in exchange for not importing result files.
 - **Output pipe latency** → Task 4.1 measures from the game's native timestamp on the finish-line `New lap carId` message to the first painted frame showing that driver's improved row. Correlate the same driver, car and lap time on both ends. Check the clock offset between the game server and browser before and after the run. Include that uncertainty when evaluating the two-second bound. Python receipt and HTTP response times can explain delay but cannot establish a pass.
-- **Session change detection** → Recording stops when the game logs `loading season …` or a new `<mode>Remote … created` line, then a `Season Definition` whose current session is not Practice. Staging has only observed a Practice start. Task 4.3 verifies a Practice-to-Qualifying change with connected drivers. If the game does not log that change, Qualifying times would be stored as Practice bests.
+- **Session change detection** → Recording stops at `loading season …` or a new `<mode>Remote … created` line. It resumes when a `Season Definition` identifies an active Practice and its layout. The Practice-to-Qualifying staging run above verified the transition with a connected driver.
 - **Chat noise** → Every first best of a driver, car and layout is announced, so a full grid announces often early in a session. The admin can switch announcements off; there is no throttling.
 - **Several cars at once** → Not measured live. Covered by the multi-car fixture and the two-driver acceptance run in task 4.1.
 - **Public traffic** → Bounded by the connection limit, socket timeout and memory-only responses. Large audiences belong behind a reverse proxy.

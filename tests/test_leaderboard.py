@@ -40,6 +40,21 @@ class PracticeLogTests(unittest.TestCase):
         self.reader.finish()
         self.assertEqual(self.bests, [(*LAYOUT, "10001", "ks_ktm_x_bow_gt2", "Example Driver", 62454)])
 
+    def test_qualifying_start_clears_practice_before_next_season_definition(self):
+        events = []
+        reader = GameLog(lambda op, data: events.append((op, data)))
+        feed(reader, PREFIX + FIRST)
+        self.assertIn(("layout", LAYOUT), events)
+        self.assertEqual(events[-1][0], "best")
+        events.clear()
+        feed(reader, b"[2026-12-08 14:54:35.264] [gameplay] [info] TimeAttackRemote Qualifying created\n")
+        # A connected driver may be attributed again after the session changes.
+        for line in PREFIX.splitlines(keepends=True):
+            if ID in line:
+                reader.consume(line)
+        feed(reader, FIRST.replace(b"62454", b"52959"))
+        self.assertEqual(events, [("layout", None)])
+
     def test_only_complete_attributed_practice_verdicts(self):
         feed(self.reader, TRACE.replace(b'"name": "Practice"', b'"name": "Qualifying"'))
         feed(self.reader, PREFIX)
