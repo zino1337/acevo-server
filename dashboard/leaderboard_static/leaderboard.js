@@ -2,10 +2,12 @@ const FRESH_MS = 6000;
 const byId = (id) => document.getElementById(id);
 const track = byId("track");
 const car = byId("car");
+const driverSearch = byId("driver-search");
 const rows = byId("rows");
 const freshAt = new Map();
 let password = "";
 let snapshot = { layouts: [], current_layout: null, server_name: "" };
+let standings = [];
 let freshTimer = 0;
 const selectedLayout = () => snapshot.layouts[track.selectedIndex];
 
@@ -16,10 +18,6 @@ const lapTime = (ms) =>
   "." +
   String(ms % 1000).padStart(3, "0");
 const gapTime = (ms) => (ms ? "+" + (ms / 1000).toFixed(3) : "—");
-const shownEntries = () =>
-  (selectedLayout()?.entries ?? [])
-    .filter((entry) => !car.value || entry.car === car.value)
-    .sort((a, b) => a.lap_ms - b.lap_ms || a.nickname.localeCompare(b.nickname));
 
 function addCell(row, className, value) {
   const cell = row.insertCell();
@@ -40,19 +38,18 @@ function carLabel(entry, className) {
 }
 
 function render() {
-  const entries = shownEntries();
+  const query = driverSearch.value.trim().toLowerCase();
   const now = Date.now();
   byId("server-name").textContent = snapshot.server_name;
   document.title = [snapshot.server_name, "Leaderboard"].filter(Boolean).join(" · ");
-  byId("table").hidden = !entries.length;
-  byId("empty").hidden = Boolean(entries.length);
   for (const element of document.querySelectorAll(".admin")) element.hidden = !password;
   byId("reset").hidden = !password || !selectedLayout()?.entries.length;
 
   rows.replaceChildren();
   let rank = 0;
-  entries.forEach((entry, i) => {
-    if (i === 0 || entry.lap_ms !== entries[i - 1].lap_ms) rank = i + 1;
+  standings.forEach((entry, i) => {
+    if (i === 0 || entry.lap_ms !== standings[i - 1].lap_ms) rank = i + 1;
+    if (!entry.nickname.toLowerCase().includes(query)) return;
     const row = rows.insertRow();
     if (rank <= 3) row.classList.add("p" + rank);
     addCell(row, "pos").append(span("rank", rank));
@@ -64,7 +61,7 @@ function render() {
     driver.append(carLabel(entry, "mobile-car"));
     addCell(row, "car-col").append(carLabel(entry, "car"));
     addCell(row, "num lap", lapTime(entry.lap_ms));
-    addCell(row, "num gap", gapTime(entry.lap_ms - entries[0].lap_ms));
+    addCell(row, "num gap", gapTime(entry.lap_ms - standings[0].lap_ms));
     if (password) {
       const remove = document.createElement("button");
       remove.type = "button";
@@ -80,6 +77,20 @@ function render() {
       row.classList.add("fresh");
     }
   });
+  byId("table").hidden = !rows.rows.length;
+  byId("empty").hidden = Boolean(standings.length);
+  byId("no-match").hidden = !standings.length || Boolean(rows.rows.length);
+}
+
+function selectCar() {
+  standings = (selectedLayout()?.entries ?? [])
+    .filter((entry) => !car.value || entry.car === car.value)
+    .sort((a, b) => a.lap_ms - b.lap_ms || a.nickname.localeCompare(b.nickname));
+  const names = [...new Set(standings.map((entry) => entry.nickname))].sort((a, b) => a.localeCompare(b));
+  const options = document.createDocumentFragment();
+  for (const name of names) options.append(new Option(name, name));
+  byId("driver-names").replaceChildren(options);
+  render();
 }
 
 function selectLayout(previous) {
@@ -88,7 +99,7 @@ function selectLayout(previous) {
   for (const model of models) car.add(new Option(model, model));
   car.value = models.includes(previous) ? previous : "";
   car.disabled = !models.length;
-  render();
+  selectCar();
 }
 
 const themeSwitch = byId("theme-switch");
@@ -124,6 +135,8 @@ function useSelection() {
     if (matches(layout, preferred)) track.selectedIndex = i;
   }
   track.disabled = !snapshot.layouts.length;
+  const query = params.get("driver") || "";
+  if (driverSearch.value !== query) driverSearch.value = query;
   selectLayout(params.get("car") || "");
 }
 function matches(layout, pair) {
@@ -131,9 +144,9 @@ function matches(layout, pair) {
 }
 function saveSelection() {
   const selected = selectedLayout();
-  if (!selected) return;
-  const params = new URLSearchParams({ track: selected.track, layout: selected.layout });
+  const params = new URLSearchParams(selected ? { track: selected.track, layout: selected.layout } : {});
   if (car.value) params.set("car", car.value);
+  if (driverSearch.value) params.set("driver", driverSearch.value);
   history.replaceState(null, "", "#" + params);
 }
 track.addEventListener("change", () => {
@@ -141,8 +154,12 @@ track.addEventListener("change", () => {
   saveSelection();
 });
 car.addEventListener("change", () => {
+  selectCar();
   saveSelection();
+});
+driverSearch.addEventListener("input", () => {
   render();
+  saveSelection();
 });
 window.addEventListener("hashchange", useSelection);
 

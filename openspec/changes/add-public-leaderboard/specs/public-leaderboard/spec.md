@@ -38,7 +38,7 @@ The leaderboard SHALL record a time only when the game's own personal best for a
 #### Scenario: Practice ends and Qualifying begins
 
 - **WHEN** a weekend moves from Practice to Qualifying on the same layout while drivers stay connected, and a driver improves their personal best in Qualifying
-- **THEN** nothing is recorded or announced and the page no longer marks a layout as current
+- **THEN** nothing is recorded and the page no longer marks a layout as current
 
 ### Requirement: Retain a best for each driver, car and layout
 
@@ -66,12 +66,12 @@ The leaderboard SHALL keep the fastest recorded time per track, layout, player i
 
 ### Requirement: Provide the compact English view from the mockup
 
-The English page SHALL show the server name, live status, track/layout and car selectors, and one table with position, driver, car, best lap and gap to the displayed leader. It SHALL mark mod cars and show the selected track/layout only in the selector. Player ids and session timestamps SHALL never appear. Moderation controls SHALL appear only after admin sign-in.
+The English page SHALL show the server name, live status, a driver name search with autocomplete, track/layout and car selectors, and one table with position, driver, car, best lap and gap to the leader for the selected layout and car. It SHALL mark mod cars and show the selected track/layout only in the selector. Player ids and session timestamps SHALL never appear. Moderation controls SHALL appear only after admin sign-in.
 
-#### Scenario: Only selectors and standings
+#### Scenario: Only filters and standings
 
 - **WHEN** a spectator views any layout
-- **THEN** the toolbar shows only the two selectors, with no entry or car count, and nothing appears below the table
+- **THEN** Driver appears first, followed by Track / layout and Car in the same visual and keyboard order. No entry or car count appears, and nothing appears below the table
 
 #### Scenario: First visit
 
@@ -83,10 +83,20 @@ The English page SHALL show the server name, live status, track/layout and car s
 - **WHEN** a spectator selects a car
 - **THEN** the page ranks matching entries by ascending time, gives equal times the same position, and calculates gaps against the fastest matching entry to the millisecond
 
+#### Scenario: Find a driver by name
+
+- **WHEN** a spectator types part of a nickname or picks a suggested name
+- **THEN** the page shows matching entries from the selected layout and car regardless of letter case. Each matching row keeps its original position and gap. Suggestions list each distinct nickname once, even when several entries share it.
+
+#### Scenario: No driver matches
+
+- **WHEN** the selected standings contain times but no nickname matches the search
+- **THEN** the page shows "No matching drivers." and clearing the search restores the standings
+
 #### Scenario: Selection survives refresh and reload
 
 - **WHEN** the standings refresh or the spectator reloads the page
-- **THEN** the selected layout and car stay selected
+- **THEN** the selected layout, car and driver search text are preserved, including in a shared link
 
 #### Scenario: A new best arrives while watching
 
@@ -122,50 +132,6 @@ The page SHALL name each car by its display name from the server's car metadata,
 - **WHEN** a stored row belongs to a mod car that has since been removed from the server
 - **THEN** the page shows the stored name without its variant suffix, or the model id if no name was stored
 
-### Requirement: Announce new bests in the game chat
-
-When announcements are on, the server SHALL post one chat message to all drivers each time the leaderboard stores a new or faster best. It names the driver, lap time, car and position on that layout. `LEADERBOARD_ANNOUNCE` SHALL set the state at startup, on by default. Signed-in admins SHALL share one switch state across the leaderboard admin view and the password-protected web dashboard until the next restart. Announcing SHALL NOT delay recording or the page.
-
-#### Scenario: A driver improves
-
-- **WHEN** announcements are on and Mira Stern's 2:05.113 in the KTM X-Bow GT2 becomes the fastest stored time on Suzuka · GP
-- **THEN** every connected driver sees `New best: Mira Stern 2:05.113 in KTM X-Bow GT2 (P1)` in the game chat, sent by the server
-
-#### Scenario: No stored improvement
-
-- **WHEN** the game repeats a personal best, or a driver's session best is slower than their stored time for that car and layout
-- **THEN** no chat message is sent
-
-#### Scenario: Moderation
-
-- **WHEN** an admin removes an entry or resets a leaderboard
-- **THEN** no chat message is sent
-
-#### Scenario: Disabled at startup
-
-- **WHEN** `LEADERBOARD_ANNOUNCE` is `false`
-- **THEN** no chat message is sent and the admin switch shows announcements as off
-
-#### Scenario: The admin switches announcements
-
-- **WHEN** a signed-in admin turns announcements off and later the container restarts with the default setting
-- **THEN** no improvement is announced until the restart, every open admin view shows the switch as off, and after the restart announcements are on again
-
-#### Scenario: Both admin views control the same setting
-
-- **WHEN** an authenticated admin changes the chat setting in either view
-- **THEN** the other view reflects the same setting, and the next committed improvement uses it. The dashboard requires its own configured password to change this setting.
-
-#### Scenario: The chat cannot be reached
-
-- **WHEN** an announcement fails because the game server is not running or does not accept the message
-- **THEN** the best is still recorded and shown, and one warning per server process appears in the log
-
-#### Scenario: An unusual nickname
-
-- **WHEN** a nickname contains control characters, command characters or more than 32 characters
-- **THEN** the message contains the nickname without control characters, shortened to 32 characters, and the game executes nothing but the chat message
-
 ### Requirement: Use the dashboard appearance and local assets
 
 The page SHALL use the dashboard typography and colors from the approved mockup (`docs/leaderboard-mockup.html`), keep the same layout in both themes and load every asset from its own origin.
@@ -192,7 +158,7 @@ Operators SHALL be able to publish the leaderboard by mapping its own TCP port, 
 #### Scenario: Ranking data
 
 - **WHEN** a visitor reads the ranking data
-- **THEN** it contains only row ids, nicknames, car names, mod flags, lap times, layout names, the current layout, the server name, whether moderation is enabled and whether chat announcements are on
+- **THEN** it contains only row ids, nicknames, car names, mod flags, lap times, layout names, the current layout, the server name and whether moderation is enabled
 
 ### Requirement: Isolate the public listener from the game server
 
@@ -248,12 +214,12 @@ Moderation SHALL be enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. An ad
 #### Scenario: Moderation is not configured
 
 - **WHEN** `LEADERBOARD_ADMIN_PASSWORD` is empty
-- **THEN** the page shows no admin control and every admin endpoint returns `403` without changing records or the announcement state
+- **THEN** the page shows no admin control and every admin endpoint returns `403` without changing records
 
 #### Scenario: The admin signs in
 
 - **WHEN** the admin opens the control and enters the correct password
-- **THEN** each row shows a remove button and the page offers "Reset leaderboard" and the chat announcement switch, while other visitors keep the plain view
+- **THEN** each row shows a remove button and the page offers "Reset leaderboard", while other visitors keep the plain view
 
 #### Scenario: Show the password while typing
 

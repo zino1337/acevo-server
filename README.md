@@ -7,7 +7,7 @@
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/zino1337/acevo-server)
 
 <p align="center">
-  <img src="docs/dashboard-light-dark.png" alt="AC EVO Server web dashboard Configuration tab" width="960" />
+  <img src="docs/dashboard-light-dark.png" alt="Server dashboard and live leaderboard in light and dark mode. The leaderboard has driver, track and car filters." width="960" />
 </p>
 
 Highly customizable Assetto Corsa Evo Dedicated Server running on Linux via Proton.<br/>
@@ -18,6 +18,7 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
+- Leaderboard
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -81,22 +82,6 @@ official file is imported without the Dashboard extension, the switch is kept Of
 | `8090` | TCP      | yes     | Web dashboard        |
 | `8091` | TCP      | no      | Practice leaderboard |
 
-## Practice leaderboard
-
-Uncomment the leaderboard port mapping under `ports` in your Compose file and run `docker compose up -d`.
-Open **`http://<host>:8091`** to see valid Practice personal bests as the game confirms them.
-Each driver and car has one best per track and layout. The container keeps the times in `/data/leaderboard.sqlite3`.
-
-| Variable                     | Default  | Purpose                                                                                                  |
-| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `LEADERBOARD_PORT`           | `8091`   | Leaderboard listener and optional host port.                                                             |
-| `LEADERBOARD_USER`           | `viewer` | Username for password-protected viewing.                                                                 |
-| `LEADERBOARD_PASSWORD`       | empty    | Viewer password. Leave empty for public viewing.                                                         |
-| `LEADERBOARD_ADMIN_PASSWORD` | empty    | Enables the lock on the same page. An admin can remove a time or reset the selected layout for all cars. |
-
-Both passwords work over plain HTTP. Use a TLS reverse proxy for encrypted transport.
-`SERVER_SPECTATOR_PASSWORD` controls spectators inside the game. The web dashboard has its own credentials.
-
 ## Web Dashboard
 
 Just open **`http://<host>:8090`** in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
@@ -109,6 +94,14 @@ From the dashboard you can:
 - Watch live logs
 
 > **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+
+## Leaderboard
+
+Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see the leaderboard.
+You can filter by driver name, track layout and car. New best times appear live and stay on the leaderboard after a server restart.
+
+The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
+Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or clear all times for one layout.
 
 ## Mod Support
 
@@ -150,6 +143,10 @@ Set or adjust in `.env` or in the docker compose file.
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                |
 | `DASHBOARD_PORT`                                 | `8090`                         | integer | Port the web dashboard listens on.                                                                             |
 | `DASHBOARD_USER`                                 | `admin`                        | string  | Web dashboard Basic Auth username.                                                                             |
+| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for removing times or resetting a layout. Leave empty to disable admin access.                        |
+| `LEADERBOARD_PASSWORD`                           | empty                          | string  | Password to view the leaderboard.                                                                              |
+| `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Uncomment the port mapping in your Compose file to enable access.                            |
+| `LEADERBOARD_USER`                               | `viewer`                       | string  | Username for password-protected leaderboard access.                                                            |
 | `PGID`                                           | `0`                            | integer | Group ID used for mounted volume ownership.                                                                    |
 | `PUID`                                           | `0`                            | integer | User ID used for mounted volume ownership.                                                                     |
 | `SERVER_LAUNCHER_JSON`                           | `/data/server_launcher.json`   | path    | Optional official tool config. ENV has priority by default; Dashboard **Save & Apply** can switch precedence.  |
@@ -163,7 +160,7 @@ Set or adjust in `.env` or in the docker compose file.
 | `SERVER_NAME`                                    | `AC EVO Nordschleife Trackday` | string  | Public server name.                                                                                            |
 | `SERVER_RESULTS_POST_URL`                        | empty                          | string  | Experimental native result POST endpoint; include auth as query params if needed.                              |
 | `SERVER_RESULTS_PATH`                            | empty                          | path    | Local results output folder passed to the server.                                                              |
-| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | Spectator password.                                                                                            |
+| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | In-game spectator password. The leaderboard uses `LEADERBOARD_PASSWORD`.                                       |
 | `SERVER_TCP_PORT`                                | `9700`                         | integer | TCP listener port.                                                                                             |
 | `SERVER_TYPE`                                    | `Ranked`                       | enum    | Server type: `Ranked` or `Unranked`.                                                                           |
 | `SERVER_TUNING_TYPE`                             | `TuningAllowed`                | enum    | Tuning filter: `TuningAllowed` or `TuningDenied`.                                                              |

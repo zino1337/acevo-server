@@ -41,6 +41,11 @@
       <h2 class="sr">Personal bests</h2>
       <div class="toolbar">
         <label class="field"
+          ><span class="field-label">Driver</span
+          ><input id="driver-search" type="search" list="driver-names" placeholder="Search by name" autocomplete="off"
+        /></label>
+        <datalist id="driver-names"></datalist>
+        <label class="field"
           ><span class="field-label">Track / layout</span
           ><select id="track"></select
         ></label>
@@ -74,6 +79,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table>
+        <div class="empty" id="no-match" role="status" hidden>No matching drivers.</div>
         <div class="empty" id="empty" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6zm3.6 8h-3.4l-.4-2H7V6h5.4l.4 2H18v6z" />

@@ -17,6 +17,7 @@ Full README: https://github.com/zino1337/acevo-server
 ## Features
 
 - Web dashboard to configure and control the server, including a live driver overview
+- Live Practice leaderboard with best laps by driver, car and track layout
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
@@ -72,12 +73,13 @@ file therefore defaults the switch to Off and shows a Dashboard warning until it
 
 `SERVER_TCP_PORT` and `SERVER_UDP_PORT` can be changed, but both must use the same port value or clients cannot connect.
 
-| Port   | Protocol | Default | Purpose           |
-| ------ | -------- | ------- | ----------------- |
-| `9700` | TCP      | yes     | Server TCP port   |
-| `9700` | UDP      | yes     | Server UDP port   |
-| `8080` | TCP      | yes     | HTTP/listing port |
-| `8090` | TCP      | yes     | Web dashboard     |
+| Port   | Protocol | Default | Purpose              |
+| ------ | -------- | ------- | -------------------- |
+| `9700` | TCP      | yes     | Server TCP port      |
+| `9700` | UDP      | yes     | Server UDP port      |
+| `8080` | TCP      | yes     | HTTP/listing port    |
+| `8090` | TCP      | yes     | Web dashboard        |
+| `8091` | TCP      | no      | Practice leaderboard |
 
 ## Web Dashboard
 
@@ -91,6 +93,15 @@ From the dashboard you can:
 - Watch live logs
 
 > **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+
+## Practice Leaderboard
+
+Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see
+each driver's best valid Practice lap per car. Start typing a driver's name to filter the table, or select a track layout and car.
+New bests appear live and are saved in `/data/leaderboard.sqlite3`.
+
+Viewing is public by default. Set `LEADERBOARD_PASSWORD` to require a login (default username `viewer`). Set `LEADERBOARD_ADMIN_PASSWORD`
+to let admins remove a time or reset the selected layout for all cars.
 
 ## Mod Support
 

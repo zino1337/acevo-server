@@ -158,8 +158,7 @@
         height: 20px;
         fill: currentColor;
       }
-      .theme input,
-      .chat-switch input {
+      .theme input {
         appearance: none;
         margin: 0;
         width: 52px;
@@ -172,8 +171,7 @@
           background-color 0.2s,
           border-color 0.2s;
       }
-      .theme input::before,
-      .chat-switch input::before {
+      .theme input::before {
         content: "";
         display: block;
         width: 16px;
@@ -187,13 +185,11 @@
           height 0.2s,
           margin 0.2s;
       }
-      .theme input:checked,
-      .chat-switch input:checked {
+      .theme input:checked {
         background: var(--md-sys-color-primary);
         border-color: var(--md-sys-color-primary);
       }
-      .theme input:checked::before,
-      .chat-switch input:checked::before {
+      .theme input:checked::before {
         width: 24px;
         height: 24px;
         margin: 2px;
@@ -216,7 +212,7 @@
       .field {
         position: relative;
         display: block;
-        flex: 0 1 300px;
+        flex: 1 1 200px;
         min-width: 0;
       }
       .field-label {
@@ -231,7 +227,7 @@
         line-height: 16px;
         pointer-events: none;
       }
-      .field::after {
+      .field:has(select)::after {
         content: "";
         position: absolute;
         top: 50%;
@@ -242,7 +238,8 @@
         border-bottom: 0;
         border-top-color: var(--md-sys-color-on-surface-variant);
       }
-      .field select {
+      .field select,
+      #driver-search {
         appearance: none;
         width: 100%;
         height: 56px;
@@ -255,10 +252,16 @@
         font: inherit;
         text-overflow: ellipsis;
       }
-      .field select:hover {
+      #driver-search {
+        cursor: text;
+        padding-right: 12px;
+      }
+      .field select:hover,
+      #driver-search:hover {
         border-color: var(--md-sys-color-on-surface);
       }
-      .field select:focus-visible {
+      .field select:focus-visible,
+      #driver-search:focus-visible {
         outline: none;
         border: 2px solid var(--md-sys-color-primary);
         padding-left: 15px;
@@ -276,18 +279,6 @@
         gap: 12px;
         margin-left: auto;
         min-height: 56px;
-      }
-      .chat-switch {
-        white-space: nowrap;
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        color: var(--md-sys-color-on-surface-variant);
-        font-size: 0.85rem;
-      }
-      .chat-switch[hidden] {
-        display: none;
       }
       .text-button {
         white-space: nowrap;
@@ -371,9 +362,6 @@
         outline: none;
         border: 2px solid var(--md-sys-color-primary);
         padding-left: 15px;
-      }
-      dialog .field::after {
-        display: none;
       }
       /* Password field with a show/hide button inside its right edge */
       .password {
@@ -642,11 +630,8 @@
         font-size: 0.82rem;
       }
       .preview strong {
-        font-weight: 500;
-      }
-      .chat-preview {
         margin-right: auto;
-        font-family: var(--mono);
+        font-weight: 500;
       }
       .preview button {
         min-height: 36px;
@@ -775,6 +760,11 @@
       <h2 class="sr">Personal bests</h2>
       <div class="toolbar">
         <label class="field"
+          ><span class="field-label">Driver</span
+          ><input id="driver-search" type="search" list="driver-names" placeholder="Search by name" autocomplete="off"
+        /></label>
+        <datalist id="driver-names"></datalist>
+        <label class="field"
           ><span class="field-label">Track / layout</span
           ><select id="track"></select
         ></label>
@@ -782,10 +772,7 @@
           ><span class="field-label">Car</span
           ><select id="car"></select
         ></label>
-        <div class="toolbar-end">
-          <label class="chat-switch admin" hidden
-            >Chat announcements <input id="chat-switch" type="checkbox" role="switch" checked
-          /></label>
+        <div class="toolbar-end admin" hidden>
           <button type="button" class="text-button admin" id="reset" hidden>Reset leaderboard</button>
         </div>
       </div>
@@ -810,6 +797,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table>
+        <div class="empty" id="no-match" role="status" hidden>No matching drivers.</div>
         <div class="empty" id="empty" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6zm3.6 8h-3.4l-.4-2H7V6h5.4l.4 2H18v6z" />
@@ -823,7 +811,6 @@
 
       <aside class="preview" aria-label="Mockup controls">
         <strong>Mockup only · admin password: admin</strong>
-        <span class="chat-preview" id="chat-preview"></span>
         <button type="button" id="demo-best">Simulate new best</button>
         <button type="button" id="demo-offline">Simulate connection loss</button>
       </aside>
@@ -869,7 +856,6 @@
       // Static preview data in the shape of the live snapshot. Entry ids are opaque row ids, never player ids.
       const preview = {
         server_name: "Sunday Drivers Club",
-        announce: true,
         current_layout: "suzuka-gp",
         layouts: [
           {
@@ -901,6 +887,8 @@
       const byId = (id) => document.getElementById(id);
       const track = byId("track");
       const car = byId("car");
+      const driverSearch = byId("driver-search");
+      let standings = [];
       const rows = byId("rows");
       const freshAt = new Map();
       let admin = false;
@@ -914,11 +902,6 @@
         String(ms % 1000).padStart(3, "0");
       const gapTime = (ms) => (ms ? "+" + (ms / 1000).toFixed(3) : "—");
       const selectedLayout = () => preview.layouts[track.selectedIndex];
-      const shownEntries = () =>
-        selectedLayout()
-          .entries.filter((entry) => !car.value || entry.car === car.value)
-          .sort((a, b) => a.ms - b.ms || a.nickname.localeCompare(b.nickname));
-
       function addCell(row, className, value) {
         const cell = row.insertCell();
         cell.className = className;
@@ -938,19 +921,18 @@
       }
 
       function render() {
-        const entries = shownEntries();
+        const query = driverSearch.value.trim().toLowerCase();
         const now = Date.now();
         byId("server-name").textContent = preview.server_name;
         document.title = [preview.server_name, "Leaderboard"].filter(Boolean).join(" · ");
-        byId("table").hidden = !entries.length;
-        byId("empty").hidden = Boolean(entries.length);
         for (const element of document.querySelectorAll(".admin")) element.hidden = !admin;
         byId("reset").hidden = !admin || !selectedLayout().entries.length;
 
         rows.replaceChildren();
         let rank = 0;
-        entries.forEach((entry, i) => {
-          if (i === 0 || entry.ms !== entries[i - 1].ms) rank = i + 1;
+        standings.forEach((entry, i) => {
+          if (i === 0 || entry.ms !== standings[i - 1].ms) rank = i + 1;
+          if (!entry.nickname.toLowerCase().includes(query)) return;
           const row = rows.insertRow();
           if (rank <= 3) row.classList.add("p" + rank);
           addCell(row, "pos").append(span("rank", rank));
@@ -962,7 +944,7 @@
           driver.append(carLabel(entry, "mobile-car"));
           addCell(row, "car-col").append(carLabel(entry, "car"));
           addCell(row, "num lap", lapTime(entry.ms));
-          addCell(row, "num gap", gapTime(entry.ms - entries[0].ms));
+          addCell(row, "num gap", gapTime(entry.ms - standings[0].ms));
           if (admin) {
             const remove = document.createElement("button");
             remove.type = "button";
@@ -980,16 +962,29 @@
             for (const cell of row.cells) cell.style.animationDelay = -age + "ms";
           }
         });
+        byId("table").hidden = !rows.rows.length;
+        byId("empty").hidden = Boolean(standings.length);
+        byId("no-match").hidden = !standings.length || Boolean(rows.rows.length);
       }
 
-      function selectLayout() {
-        const previous = car.value;
+      function selectCar() {
+        standings = (selectedLayout()?.entries ?? [])
+          .filter((entry) => !car.value || entry.car === car.value)
+          .sort((a, b) => a.ms - b.ms || a.nickname.localeCompare(b.nickname));
+        const names = [...new Set(standings.map((entry) => entry.nickname))].sort((a, b) => a.localeCompare(b));
+        const options = document.createDocumentFragment();
+        for (const name of names) options.append(new Option(name, name));
+        byId("driver-names").replaceChildren(options);
+        render();
+      }
+
+      function selectLayout(previous = car.value) {
         const models = [...new Set(selectedLayout().entries.map((entry) => entry.car))].sort();
         car.replaceChildren(new Option("All cars", ""));
         for (const model of models) car.add(new Option(model, model));
         car.value = models.includes(previous) ? previous : "";
         car.disabled = !models.length;
-        render();
+        selectCar();
       }
 
       // Admin view: one click removes an entry; only the layout reset asks first.
@@ -1040,15 +1035,41 @@
         }
       });
 
-      preview.layouts.forEach((layout, i) => {
+      for (const layout of preview.layouts) {
         const name = layout.track + " · " + layout.layout;
-        const current = layout.id === preview.current_layout;
-        track.add(new Option(current ? name + " (current)" : name));
-        if (current) track.selectedIndex = i;
+        track.add(new Option(layout.id === preview.current_layout ? name + " (current)" : name));
+      }
+      function useSelection() {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const layout =
+          preview.layouts.find((item) => item.track === params.get("track") && item.layout === params.get("layout")) ??
+          preview.layouts.find((item) => item.id === preview.current_layout);
+        track.selectedIndex = preview.layouts.indexOf(layout);
+        driverSearch.value = params.get("driver") || "";
+        selectLayout(params.get("car") || "");
+      }
+      function saveSelection() {
+        const selected = selectedLayout();
+        const params = new URLSearchParams(selected ? { track: selected.track, layout: selected.layout } : {});
+        if (car.value) params.set("car", car.value);
+        if (driverSearch.value) params.set("driver", driverSearch.value);
+        history.replaceState(null, "", "#" + params);
+      }
+      track.addEventListener("change", () => {
+        selectLayout("");
+        saveSelection();
       });
-      track.addEventListener("change", selectLayout);
-      car.addEventListener("change", render);
-      selectLayout();
+      car.addEventListener("change", () => {
+        selectCar();
+        saveSelection();
+      });
+      driverSearch.addEventListener("input", () => {
+        render();
+        saveSelection();
+      });
+      window.addEventListener("hashchange", useSelection);
+
+      useSelection();
 
       // Mockup controls: show a live improvement, a lost connection and the admin view.
       function setOnline(online) {
@@ -1111,33 +1132,16 @@
         login.close();
         setAdmin(true);
       });
-      byId("chat-switch").addEventListener("change", (event) => {
-        // Live page: POST /api/admin/announce with {"enabled": checked} and X-Leaderboard-Admin.
-        preview.announce = event.target.checked;
-      });
       byId("demo-best").addEventListener("click", () => {
         // The runner-up beats the leader by 0.271 s; a lone driver improves by 0.412 s.
-        const shown = shownEntries();
+        const query = driverSearch.value.trim().toLowerCase();
+        const shown = standings.filter((entry) => entry.nickname.toLowerCase().includes(query));
         const changed = shown[1] ?? shown[0];
         if (!changed) return;
         changed.ms = shown[1] ? shown[0].ms - 271 : changed.ms - 412;
         freshAt.set(changed.id, Date.now());
         byId("announce").textContent = "New best: " + changed.nickname + ", " + lapTime(changed.ms);
-        // The live server posts this line to the game chat when announcements are on.
-        // Position counts all cars on the layout; equal times share a position.
-        const position = 1 + selectedLayout().entries.filter((entry) => entry.ms < changed.ms).length;
-        byId("chat-preview").textContent = preview.announce
-          ? "Game chat · Server: New best: " +
-            changed.nickname +
-            " " +
-            lapTime(changed.ms) +
-            " in " +
-            changed.car +
-            " (P" +
-            position +
-            ")"
-          : "Game chat · announcements off";
-        render();
+        selectCar();
         clearTimeout(freshTimer);
         freshTimer = setTimeout(render, FRESH_MS);
       });

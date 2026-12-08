@@ -216,7 +216,7 @@ main {
 .field {
   position: relative;
   display: block;
-  flex: 0 1 300px;
+  flex: 1 1 200px;
   min-width: 0;
 }
 .field-label {
@@ -231,7 +231,7 @@ main {
   line-height: 16px;
   pointer-events: none;
 }
-.field::after {
+.field:has(select)::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -242,7 +242,8 @@ main {
   border-bottom: 0;
   border-top-color: var(--md-sys-color-on-surface-variant);
 }
-.field select {
+.field select,
+#driver-search {
   appearance: none;
   width: 100%;
   height: 56px;
@@ -255,10 +256,16 @@ main {
   font: inherit;
   text-overflow: ellipsis;
 }
-.field select:hover {
+#driver-search {
+  cursor: text;
+  padding-right: 12px;
+}
+.field select:hover,
+#driver-search:hover {
   border-color: var(--md-sys-color-on-surface);
 }
-.field select:focus-visible {
+.field select:focus-visible,
+#driver-search:focus-visible {
   outline: none;
   border: 2px solid var(--md-sys-color-primary);
   padding-left: 15px;
@@ -387,9 +394,6 @@ dialog input:focus-visible {
   width: 24px;
   height: 24px;
   fill: currentColor;
-}
-dialog .field::after {
-  display: none;
 }
 .error {
   min-height: 20px;
