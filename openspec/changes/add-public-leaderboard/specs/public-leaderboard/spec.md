@@ -35,6 +35,11 @@ The leaderboard SHALL record a time only when the game's own personal best for a
 - **WHEN** the game reports a personal best while the active session is not Practice
 - **THEN** nothing is recorded
 
+#### Scenario: Practice ends and Qualifying begins
+
+- **WHEN** a weekend moves from Practice to Qualifying on the same layout while drivers stay connected, and a driver improves their personal best in Qualifying
+- **THEN** nothing is recorded or announced and the page no longer marks a layout as current
+
 ### Requirement: Retain a best for each driver, car and layout
 
 The leaderboard SHALL keep the fastest recorded time per track, layout, player id and car model across sessions, layout changes and container restarts. It SHALL display the nickname from that entry's most recent improvement.
@@ -62,6 +67,11 @@ The leaderboard SHALL keep the fastest recorded time per track, layout, player i
 ### Requirement: Provide the compact English view from the mockup
 
 The English page SHALL show the server name, live status, track/layout and car selectors, and one table with position, driver, car, best lap and gap to the displayed leader. It SHALL mark mod cars and show the selected track/layout only in the selector. Player ids and session timestamps SHALL never appear. Moderation controls SHALL appear only after admin sign-in.
+
+#### Scenario: Only selectors and standings
+
+- **WHEN** a spectator views any layout
+- **THEN** the toolbar shows only the two selectors, with no entry or car count, and nothing appears below the table
 
 #### Scenario: First visit
 
@@ -93,6 +103,69 @@ The English page SHALL show the server name, live status, track/layout and car s
 - **WHEN** the page receives no successful refresh for three seconds
 - **THEN** it marks the standings as reconnecting, keeps the last known standings, and returns to live when a refresh succeeds
 
+### Requirement: Show readable car names
+
+The page SHALL name each car by its display name from the server's car metadata, without the variant suffix after `" - "`, because the game reports the car model, not the variant. Mod cars SHALL follow the same rule. The selector and the table SHALL use the same name.
+
+#### Scenario: An official car
+
+- **WHEN** a driver records a best in the car whose metadata name is "KTM X-Bow GT2 - GT2"
+- **THEN** the row and the car selector show "KTM X-Bow GT2"
+
+#### Scenario: Records stored by an earlier version
+
+- **WHEN** the database already holds a row stored as "KTM X-Bow GT2 - GT2"
+- **THEN** the page shows "KTM X-Bow GT2" for that row after the update, with the same row id and time
+
+#### Scenario: A car no longer in the metadata
+
+- **WHEN** a stored row belongs to a mod car that has since been removed from the server
+- **THEN** the page shows the stored name without its variant suffix, or the model id if no name was stored
+
+### Requirement: Announce new bests in the game chat
+
+When announcements are on, the server SHALL post one chat message to all drivers each time the leaderboard stores a new or faster best. It names the driver, lap time, car and position on that layout. `LEADERBOARD_ANNOUNCE` SHALL set the state at startup, on by default. Signed-in admins SHALL share one switch state across the leaderboard admin view and the password-protected web dashboard until the next restart. Announcing SHALL NOT delay recording or the page.
+
+#### Scenario: A driver improves
+
+- **WHEN** announcements are on and Mira Stern's 2:05.113 in the KTM X-Bow GT2 becomes the fastest stored time on Suzuka · GP
+- **THEN** every connected driver sees `New best: Mira Stern 2:05.113 in KTM X-Bow GT2 (P1)` in the game chat, sent by the server
+
+#### Scenario: No stored improvement
+
+- **WHEN** the game repeats a personal best, or a driver's session best is slower than their stored time for that car and layout
+- **THEN** no chat message is sent
+
+#### Scenario: Moderation
+
+- **WHEN** an admin removes an entry or resets a leaderboard
+- **THEN** no chat message is sent
+
+#### Scenario: Disabled at startup
+
+- **WHEN** `LEADERBOARD_ANNOUNCE` is `false`
+- **THEN** no chat message is sent and the admin switch shows announcements as off
+
+#### Scenario: The admin switches announcements
+
+- **WHEN** a signed-in admin turns announcements off and later the container restarts with the default setting
+- **THEN** no improvement is announced until the restart, every open admin view shows the switch as off, and after the restart announcements are on again
+
+#### Scenario: Both admin views control the same setting
+
+- **WHEN** an authenticated admin changes the chat setting in either view
+- **THEN** the other view reflects the same setting, and the next committed improvement uses it. The dashboard requires its own configured password to change this setting.
+
+#### Scenario: The chat cannot be reached
+
+- **WHEN** an announcement fails because the game server is not running or does not accept the message
+- **THEN** the best is still recorded and shown, and one warning per server process appears in the log
+
+#### Scenario: An unusual nickname
+
+- **WHEN** a nickname contains control characters, command characters or more than 32 characters
+- **THEN** the message contains the nickname without control characters, shortened to 32 characters, and the game executes nothing but the chat message
+
 ### Requirement: Use the dashboard appearance and local assets
 
 The page SHALL use the dashboard typography and colors from the approved mockup (`docs/leaderboard-mockup.html`), keep the same layout in both themes and load every asset from its own origin.
@@ -119,7 +192,7 @@ Operators SHALL be able to publish the leaderboard by mapping its own TCP port, 
 #### Scenario: Ranking data
 
 - **WHEN** a visitor reads the ranking data
-- **THEN** it contains only row ids, nicknames, car names, mod flags, lap times, layout names, the current layout, the server name and whether moderation is enabled
+- **THEN** it contains only row ids, nicknames, car names, mod flags, lap times, layout names, the current layout, the server name, whether moderation is enabled and whether chat announcements are on
 
 ### Requirement: Isolate the public listener from the game server
 
@@ -175,12 +248,17 @@ Moderation SHALL be enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. An ad
 #### Scenario: Moderation is not configured
 
 - **WHEN** `LEADERBOARD_ADMIN_PASSWORD` is empty
-- **THEN** the page shows no admin control and all three admin endpoints return `403` without changing records
+- **THEN** the page shows no admin control and every admin endpoint returns `403` without changing records or the announcement state
 
 #### Scenario: The admin signs in
 
 - **WHEN** the admin opens the control and enters the correct password
-- **THEN** each row shows a remove button and the page offers "Reset leaderboard", while other visitors keep the plain view
+- **THEN** each row shows a remove button and the page offers "Reset leaderboard" and the chat announcement switch, while other visitors keep the plain view
+
+#### Scenario: Show the password while typing
+
+- **WHEN** the admin clicks the eye button in the sign-in dialog, or activates it with the keyboard
+- **THEN** the typed password becomes readable and the button offers to hide it again. The dialog always opens with the password hidden, and closing it hides and clears the field.
 
 #### Scenario: A wrong password
 

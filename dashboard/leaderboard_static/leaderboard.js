@@ -41,9 +41,6 @@ function carLabel(entry, className) {
 
 function render() {
   const entries = shownEntries();
-  const cars = new Set(entries.map((entry) => entry.car)).size;
-  byId("entry-count").textContent =
-    entries.length + (entries.length === 1 ? " entry" : " entries") + " · " + cars + (cars === 1 ? " car" : " cars");
   const now = Date.now();
   byId("server-name").textContent = snapshot.server_name;
   document.title = [snapshot.server_name, "Leaderboard"].filter(Boolean).join(" · ");
@@ -233,15 +230,32 @@ function requestAdmin(route, credential, body) {
     cache: "no-store",
   });
 }
+function setReveal(on) {
+  const button = byId("reveal");
+  const label = on ? "Hide password" : "Show password";
+  byId("password").type = on ? "text" : "password";
+  button.setAttribute("aria-pressed", String(on));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  byId("eye-icon").toggleAttribute("hidden", on);
+  byId("eye-off-icon").toggleAttribute("hidden", !on);
+}
+byId("reveal").addEventListener("click", () => {
+  setReveal(byId("password").type === "password");
+  byId("password").focus();
+});
 byId("admin-toggle").addEventListener("click", () => {
   if (password) {
     setAdmin("");
     return;
   }
+  setReveal(false);
+  byId("password").value = "";
   byId("login-error").textContent = "";
   login.showModal();
 });
 login.addEventListener("close", () => {
+  setReveal(false);
   byId("password").value = "";
 });
 byId("login-cancel").addEventListener("click", () => login.close());

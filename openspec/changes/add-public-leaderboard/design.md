@@ -38,7 +38,7 @@ With zero drivers connected, Fleet replaced the container and restored the five-
 
 Goals: a valid Practice personal best is visible on an open leaderboard page within two seconds of the finish line; bests survive session rotation and container restarts; the public port cannot harm the dashboard or the game server; the code stays small.
 
-Non-goals: importing native result files, Qualifying and Race sessions, separating results by ballast, restrictor or game version, hashing player ids, streaming connections, a separate admin page or any change to the admin dashboard.
+Non-goals: importing native result files, Qualifying and Race sessions, separating results by ballast, restrictor or game version, hashing player ids, streaming connections, a separate admin page or changes to the admin dashboard beyond its chat switch.
 
 ## Decisions
 
@@ -95,7 +95,7 @@ Start a second `ThreadingHTTPServer` in a daemon thread from `dashboard.app.serv
 
 Its handler class is separate from the admin handler and:
 
-- answers `GET` and `HEAD` on `/`, `/leaderboard.css`, `/leaderboard.js`, `/fonts/*.woff2` and `/api/leaderboard`, and `POST` only on `/api/admin/login`, `/api/admin/remove` and `/api/admin/reset`;
+- answers `GET` and `HEAD` on `/`, `/leaderboard.css`, `/leaderboard.js`, `/fonts/*.woff2` and `/api/leaderboard`, and `POST` only on `/api/admin/login`, `/api/admin/remove`, `/api/admin/reset` and `/api/admin/announce`;
 - returns `405` for other methods on those paths and `404` for every other path;
 - sets a 10-second socket timeout per connection (`timeout = 10` on the handler);
 - handles at most 32 connections at once; further connections are closed immediately;
@@ -108,7 +108,7 @@ These settings are unrelated to the game's own `SERVER_SPECTATOR_PASSWORD`. Plai
 
 ### Snapshot and page
 
-The versioned JSON snapshot contains the effective server name, the current Practice layout and ranked entries per layout (`id`, `nickname`, `car`, `is_mod`, `lap_ms`), and whether moderation is enabled. Publish it at startup and update it on record or moderation changes, active session transitions and effective server name changes. A rotation updates the current marker and includes the new layout even when it has zero rows. Clear the marker when Practice ends. Publish the contents and ETag together. With `Cache-Control: no-cache`, a matching `If-None-Match` receives `304`; an old or absent validator receives the current snapshot.
+The versioned JSON snapshot contains the effective server name, the current Practice layout and ranked entries per layout (`id`, `nickname`, `car`, `is_mod`, `lap_ms`), whether moderation is enabled and whether chat announcements are on (`announce`). Publish it at startup and update it on record or moderation changes, announcement switches, active session transitions and effective server name changes. A rotation updates the current marker and includes the new layout even when it has zero rows. Clear the marker when Practice ends. Publish the contents and ETag together. With `Cache-Control: no-cache`, a matching `If-None-Match` receives `304`; an old or absent validator receives the current snapshot.
 
 The page polls the snapshot every second while it is visible and fetches immediately when it becomes visible again. A successful refresh, including a matching `304`, keeps the page live. After three seconds without a successful refresh the page shows the reconnecting state and keeps the last standings.
 
@@ -118,7 +118,7 @@ Fonts: ship Roboto and Roboto Mono (regular and medium, `woff2`) with their lice
 
 ### Moderation on the same page
 
-There is one page. Moderation is enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. The snapshot then carries `"moderation": true` and the page shows a small lock button at the end of the top bar: icon only, low emphasis, but reachable by keyboard. Without that password the button is absent and the admin endpoints return `403` before touching any record. The admin dashboard itself does not change.
+There is one page. Moderation is enabled only when `LEADERBOARD_ADMIN_PASSWORD` is set. The snapshot then carries `"moderation": true` and the page shows a small lock button at the end of the top bar: icon only, low emphasis, but reachable by keyboard. Without that password the button is absent and the admin endpoints return `403` before touching any record. The password-protected web dashboard can change only the shared chat setting described below.
 
 The leaderboard has its own admin password instead of reusing `DASHBOARD_PASSWORD`. The page is meant for the internet, often over plain HTTP. A leaked or guessed leaderboard password then only allows deleting times, not controlling the server.
 
@@ -133,14 +133,49 @@ Endpoints:
 
 - `POST /api/admin/remove` with `{"id": <row id>}` deletes one row. SQLite never reuses a committed row ID. Removing an already absent ID succeeds without affecting other entries. The page removes it with one click and no confirmation dialog.
 - `POST /api/admin/reset` with `{"track": "...", "layout": "..."}` deletes every row of that track/layout, for all cars regardless of the car filter. The page labels it "Reset leaderboard" and asks for one confirmation that names the track/layout and the number of times.
+- `POST /api/admin/announce` with `{"enabled": true}` or `{"enabled": false}` switches chat announcements (see below). The admin view shows the switch "Chat announcements" next to "Reset leaderboard", without confirmation.
 
 The writer handles both in order with improvements and answers after commit and snapshot publication. Removing a row or resetting a leaderboard clears stored results and keeps the running session's observed bests. Only a fresh game personal best can reintroduce a row in that session. The first accepted best of a later Practice is eligible normally.
+
+### Readable car names
+
+The game reports the car model (`ks_ktm_x_bow_gt2`), not the variant preset the driver chose. The metadata display name carries the variant after `" - "` ("KTM X-Bow GT2 - GT2", "BMW M2 CS Racing - 450"). The leaderboard cannot know the variant, so the suffix is misleading as well as redundant.
+
+Derive the label when building the snapshot: look up `car_model` in the current metadata and keep the text before the first `" - "`. If several variants share the model, their prefixes already agree. If the model is missing from the metadata, for example a removed mod, strip the suffix from the stored `car_name`, or show `car_model` when nothing is stored. Rows written by the first version therefore change their label without a migration, and keep their id and time. The car selector lists the same labels. No count of entries or cars appears on the page; the mockup is updated accordingly.
+
+### Chat announcements
+
+The writer hands every committed upsert that changed a row (`rowcount` 1) to a separate announcer thread through a nonblocking queue. Removals, resets, unchanged repeats and slower bests produce nothing. The announcer formats one line and sends it through the game's own server chat:
+
+`New best: <nickname> <m:ss.mmm> in <car label> (P<position>)`
+
+The position is the entry's rank among all cars on that track/layout after the commit, with equal times sharing a position. Before sending, the announcer removes control characters from the nickname and shortens it to 32 characters. The rest of the line comes from the metadata and the formatter. A failed or unavailable send is dropped after one attempt, never retried and never blocks the writer or the output reader. Log one warning per server process on the first failure.
+
+State: `LEADERBOARD_ANNOUNCE` (`true` by default; `false`, `0`, `no` and `off` disable it) sets the state when the dashboard starts. `POST /api/admin/announce` changes it in memory until the next restart. The writer publishes the new state in the snapshot, so every open admin view follows. The authenticated web dashboard and leaderboard admin view share this one writer-owned setting and snapshot. The dashboard control and its write route require a configured dashboard password. Keep the leaderboard admin credential on its own port. Both switches depend on successful chat delivery in task 6.1.
+
+Channel: the dashboard has no way to write to the game chat yet. `server_control.py` starts the server with `stdin=subprocess.DEVNULL`, and no repository code sends chat. Strings in `AssettoCorsaEVOServer.exe` `0.9.0+release.48` show server-originated chat (`ChatServerMessage`, `UIServerMessage`, `MultiplayerChatMessage.sender_name`, `SendChat`, `ANNOUNCE`). They also show the in-game admin commands `admin`, `kick`, `mute`, `skip`, `next` and `add_time`, without a broadcast or say command. The supported transport must work on the stock dedicated server. See the staging results below. Task 6.1 must establish a supported channel on staging before any other announcement work, in this order:
+
+1. The server's standard input: start it with a pipe instead of `/dev/null`, then test candidate console lines.
+2. Routes on `HttpPort` other than `/entrylist`.
+3. Any documented Kunos or ACE Server Manager mechanism.
+
+Do not implement the game network protocol, inject into the process or patch the binary. If none of these delivers a server message to a connected client, stop after 6.1, record the evidence here and leave announcements out of this change.
+
+#### Chat transport investigation on Fleet 5134
+
+On stock EVO `0.9.0+release.48` with a connected driver, the staging launcher explicitly passed a pipe to the Proton command. It wrote 108 bytes consisting of `help`, three fixed chat candidates and a plain line. All 108 bytes were still unread five seconds after the final line, and the driver saw no message in game. The captured executable help lists no server-chat sender.
+
+The game's HTTP root returned client count and version information. The root advertised no send operation, and GET `/entrylist` returned 404 on this instance. The [publisher's setup guide](https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-dedicated-server-setup-23) documents the HTTP port without a chat operation. [ACE Manager's own documentation](https://lateapexgames.com/docs/race-control-admin-connection.html) describes an additional game connection with a Steam ID, allowed car and admin password. Stock EVO displays that sender as `LoadingPlayer`; displaying `Server` uses a modified executable. Neither approach meets this change's constraints.
+
+No stock server-originated message reached the client in this test. Sender limits and message length remain unverified. Keep both proposed switches and the announcement worker out of production until a supported transport passes the client test. The mockup previews the proposed controls only.
 
 ## Risks / Trade-offs
 
 - **The game's diagnostic format changes** → Only complete, attributed messages are used; anything else is ignored, never misread. The warning line makes the failure visible. The regression fixture pins the known format.
 - **A verdict is missed** (parse failure, crash mid-session) → That best is not recorded. Accepted in exchange for not importing result files.
 - **Output pipe latency** → Task 4.1 measures from the game's native timestamp on the finish-line `New lap carId` message to the first painted frame showing that driver's improved row. Correlate the same driver, car and lap time on both ends. Check the clock offset between the game server and browser before and after the run. Include that uncertainty when evaluating the two-second bound. Python receipt and HTTP response times can explain delay but cannot establish a pass.
+- **Session change detection** → Recording stops when the game logs `loading season …` or a new `<mode>Remote … created` line, then a `Season Definition` whose current session is not Practice. Staging has only observed a Practice start. Task 4.3 verifies a Practice-to-Qualifying change with connected drivers. If the game does not log that change, Qualifying times would be stored as Practice bests.
+- **Chat noise** → Every first best of a driver, car and layout is announced, so a full grid announces often early in a session. The admin can switch announcements off; there is no throttling.
 - **Several cars at once** → Not measured live. Covered by the multi-car fixture and the two-driver acceptance run in task 4.1.
 - **Public traffic** → Bounded by the connection limit, socket timeout and memory-only responses. Large audiences belong behind a reverse proxy.
 - **Results from different ballast, restrictor or game versions share one table** → Accepted. The admin can reset a leaderboard.

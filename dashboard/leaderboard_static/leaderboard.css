@@ -270,10 +270,6 @@ main {
   cursor: default;
   opacity: 0.38;
 }
-.entry-count {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.85rem;
-}
 .toolbar-end {
   display: flex;
   align-items: center;
@@ -362,6 +358,35 @@ dialog input:focus-visible {
   outline: none;
   border: 2px solid var(--md-sys-color-primary);
   padding-left: 15px;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 52px;
+}
+.reveal {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.reveal:hover,
+.reveal:focus-visible {
+  background: var(--md-sys-color-surface-container-highest);
+}
+.reveal svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
 }
 dialog .field::after {
   display: none;

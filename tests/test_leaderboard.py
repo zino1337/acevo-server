@@ -103,6 +103,35 @@ class RecordsTests(unittest.TestCase):
         self.assertEqual(self.snapshot()["server_name"], "New name")
         self.assertIsNone(self.snapshot()["current_layout"])
 
+    def test_refresh_display_names_of_existing_rows_without_changing_records(self):
+        for model, old_name in [
+            ("ktm", "KTM X-Bow GT2 - GT2"),
+            ("bmw", "BMW M2 - 450"),
+            ("mod", "Old mod"),
+            ("removed", "Former car - Special"),
+            ("unknown", ""),
+        ]:
+            self.board.cars[model] = {"display_name": old_name}
+            self.board.submit("best", (*LAYOUT, "P", model, model, 60000), wait=True)
+        original = self.snapshot()["layouts"][0]["entries"]
+        self.assertEqual(original[0]["car"], "KTM X-Bow GT2")
+        metadata_cars = [
+            {"internal_name": preset, "runtime_name": model, "display_name": name, "is_mod": model == "mod"}
+            for preset, model, name in [
+                ("official", "ktm", "KTM X-Bow GT2 - GT2"),
+                ("low", "bmw", "BMW M2 - 365"),
+                ("high", "bmw", "BMW M2 - 450"),
+                ("new", "mod", "Example GT3 - Variant 2"),
+            ]
+        ]
+        with patch("dashboard.metadata.build_metadata", return_value={"cars": metadata_cars}):
+            self.board.submit("models", wait=True)
+        updated = self.snapshot()["layouts"][0]["entries"]
+        self.assertEqual(
+            [r["car"] for r in updated], ["KTM X-Bow GT2", "BMW M2", "Example GT3", "Former car", "unknown"]
+        )
+        self.assertEqual([(r["id"], r["lap_ms"]) for r in original], [(r["id"], r["lap_ms"]) for r in updated])
+
     def test_moderation_during_practice(self):
         r = GameLog(self.board.submit)
         feed(r, PREFIX + FIRST)

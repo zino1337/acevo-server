@@ -53,9 +53,11 @@ class Standings:
 
     def _publish(self, db):
         layouts = {self.layout: []} if self.layout else {}
-        for track, layout, row_id, nick, car, mod, lap in db.execute(
-            "SELECT track,layout,id,nickname,car_name,is_mod,lap_ms FROM bests ORDER BY track,layout,lap_ms,id"
+        for track, layout, row_id, nick, model, stored_name, mod, lap in db.execute(
+            "SELECT track,layout,id,nickname,car_model,car_name,is_mod,lap_ms FROM bests ORDER BY track,layout,lap_ms,id"
         ):
+            display_name = self.cars.get(model, {}).get("display_name") or stored_name or model
+            car = display_name.partition(" - ")[0].strip() or model
             layouts.setdefault((track, layout), []).append(
                 dict(id=row_id, nickname=nick, car=car, is_mod=bool(mod), lap_ms=lap)
             )
@@ -94,7 +96,7 @@ class Standings:
                 self.cars.setdefault(
                     runtime, {"display_name": label or runtime, "is_mod": all(c["is_mod"] for c in matches)}
                 )
-            return False
+            return True
         with db:
             if op == "best":
                 track, layout, player, model, nick, lap = data
