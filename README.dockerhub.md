@@ -61,7 +61,7 @@ The Steam volume keeps SteamCMD login state so Steam Guard is not required on ev
 | `/root/.local/share/Steam`   | SteamCMD cache and login state                                              |
 | `/data/server_launcher.json` | Optional official Windows launcher config loaded via `SERVER_LAUNCHER_JSON` |
 
-Environment variables have priority by default. **Save** alone does not change that priority. **Save & Apply** activates
+Environment variables have priority by default. Save alone does not change that priority. Save & Apply activates
 Dashboard priority, so saved `server_launcher.json` values override conflicting dashboard-managed variables. Operational
 settings such as Steam credentials, dashboard auth, update controls, and paths always remain ENV-based. When both sources
 exist, the header shows the active priority and lets you switch back without deleting either configuration.
@@ -83,21 +83,21 @@ file therefore defaults the switch to Off and shows a Dashboard warning until it
 
 ## Web Dashboard
 
-Open **`http://<host>:8090`** in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
+Open `http://<host>:8090` in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
 
 From the dashboard you can:
 
 - Configure server and event settings visually - server name, ports, passwords, cars, track, weather etc.
-- Install and remove `.kspkg` car mods from the **Mods** tab
+- Install and remove `.kspkg` car mods from the Mods tab
 - Start/Stop/Restart the server
-- Click **Update** to install the latest game server version from Steam
+- Click Update to install the latest game server version from Steam
 - Watch live logs
 
-> **Windows:** start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+> Windows: start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
 
 ## Practice Leaderboard
 
-Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open **`http://<host>:8091`** to see
+Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open `http://<host>:8091` to see
 each driver's best valid Practice lap per car. Start typing a driver's name to filter the table, or select a track and car.
 New bests appear live and are saved in `/data/leaderboard.sqlite3`.
 
@@ -109,11 +109,11 @@ to let admins remove a time or reset the selected leaderboard.
 AC EVO supports modded cars in multiplayer. Every driver needs exactly the same mod file as the server; otherwise, AC
 EVO rejects the connection.
 
-1. Open **Mods**, upload a `.kspkg` file, and click **Install**. Car variants are detected automatically.
-2. Open the **Configuration** tab, select the newly added car, and click **Save & Apply**.
+1. Open Mods, upload a `.kspkg` file, and click Install. Car variants are detected automatically.
+2. Open the Configuration tab, select the newly added car, and click Save & Apply.
 3. Every driver must install the exact same `.kspkg` locally at `%USERPROFILE%\Saved Games\ACE\mods` before joining.
 
-If an upload is interrupted, select the same file again within 24 hours and click **Install** to resume it.
+If an upload is interrupted, select the same file again within 24 hours and click Install to resume it.
 
 Without the dashboard, stop the server and copy `.kspkg` files to `./volumes/data/mods` (`/data/mods` inside the
 container).
