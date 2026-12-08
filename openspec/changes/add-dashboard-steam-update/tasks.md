@@ -8,6 +8,9 @@
 - [x] 2.1 Add the shared read-only build check. Test newer, equal, lower, missing and unreachable builds, concurrent page loads and retry.
 - [x] 2.2 Wire the control to the existing updater and server lifecycle. Test a running and stopped game, cancellation, concurrent actions, install and restart failures, and the existing startup flags.
 - [x] 2.3 Verify the control locally with Docker and document it in the dashboard README.
-- [ ] 2.4 Deploy and verify the Steam comparison on Fleet Staging 5134. Exercise an actual installation when a newer build is available.
+- [x] 2.4 Deploy and verify the Steam comparison on Fleet Staging 5134.
+- [ ] 2.5 Complete an authenticated installation on Fleet and verify the resumed game. Steam temporarily rate-limited the staging login.
 
 Local Docker verification: Firefox enabled Update for installed build `24944328`. SteamCMD installed `24991735` on an isolated copy with `AUTO_UPDATE=false`. The stopped game remained stopped and the button became disabled.
+
+Fleet staging 5134: the deployed dashboard compared installed build `24944328` with public build `24991735`. The real Update button was enabled. Steam rejected the configured login (exit 5). The error appeared in dashboard status and the game was started again on its previous build. After the stale Steam Guard code was removed, the next startup login reported `Rate Limit Exceeded`. Startup updates remain enabled.
