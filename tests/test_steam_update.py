@@ -19,7 +19,12 @@ class SteamBuildTests(unittest.TestCase):
     def test_only_complete_install_of_this_app_counts(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(steam, "MANIFEST", Path(temp) / "manifest"):
             self.assertIsNone(steam.installed_build())
-            for app, flag, expected in [(steam.APP_ID, "4", 12), (steam.APP_ID, "6", None), ("12", "4", None)]:
+            for app, flag, expected in [
+                (steam.APP_ID, "4", 12),
+                (steam.APP_ID, "6", 12),
+                (steam.APP_ID, "1026", None),
+                ("12", "4", None),
+            ]:
                 steam.MANIFEST.write_text(
                     keyvalues(["AppState"], f'"appid" "{app}"\n"StateFlags" "{flag}"\n"buildid" "12"')
                 )

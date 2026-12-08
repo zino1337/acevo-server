@@ -244,6 +244,11 @@ body {
     gap: 8px;
   }
 
+  .primary-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
   .topbar-statuses {
     justify-self: end;
   }

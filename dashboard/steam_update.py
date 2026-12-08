@@ -40,7 +40,8 @@ def installed_build():
         fields = _fields(MANIFEST.read_text(encoding="utf-8", errors="replace"), ["AppState"])
     except OSError:
         return None
-    if fields.get("appid") == APP_ID and fields.get("StateFlags") == "4":
+    # Steam can mark a fully installed build (4) as needing an update (4 | 2).
+    if fields.get("appid") == APP_ID and fields.get("StateFlags") in ("4", "6"):
         return _build(fields)
     return None
 
