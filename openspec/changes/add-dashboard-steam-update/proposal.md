@@ -20,3 +20,5 @@ None.
 ## Impact
 
 Uses the existing SteamCMD installation, update script, server controls, status and logs. Docker image releases continue through the existing deployment workflow.
+
+Admins see update progress and can retry a failed installation. The save actions reflect unsaved configuration edits.

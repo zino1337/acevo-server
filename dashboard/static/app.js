@@ -261,7 +261,12 @@ function confirmDialog(message, headline = "Confirm", confirmLabel = "Confirm") 
     byId("confirm-message").textContent = message;
     byId("confirm-headline").textContent = headline;
     byId("confirm-ok").textContent = confirmLabel;
+    const cancel = (event) => {
+      event.preventDefault();
+      cleanup(false);
+    };
     const cleanup = (result) => {
+      dialog.removeEventListener("cancel", cancel);
       byId("confirm-ok").onclick = null;
       byId("confirm-cancel").onclick = null;
       dialog.close();
@@ -269,6 +274,7 @@ function confirmDialog(message, headline = "Confirm", confirmLabel = "Confirm") 
     };
     byId("confirm-ok").onclick = () => cleanup(true);
     byId("confirm-cancel").onclick = () => cleanup(false);
+    dialog.addEventListener("cancel", cancel);
     dialog.show();
   });
 }
@@ -1081,6 +1087,13 @@ async function refreshCarCatalog() {
       previous.get(car.internal_name) || { is_selected: false, ballast: 0, restrictor: 0 },
     );
   }
+  // Adding or removing a mod updates the catalog itself. Keep existing unsaved selections.
+  if (savedForm !== null) {
+    const baseline = JSON.parse(savedForm);
+    const savedCars = new Map(baseline.cars.map((car) => [car.name, car]));
+    baseline.cars = buildForm().cars.map((car) => savedCars.get(car.name) || car);
+    savedForm = JSON.stringify(baseline);
+  }
   if (!hadMods && META.cars.some((car) => car.is_mod)) carFilters.mods = true;
   carFilters.piMin = META.pi_min;
   carFilters.piMax = META.pi_max;
@@ -1432,11 +1445,13 @@ async function deleteMod(filename) {
 }
 
 function scheduleValidate() {
+  syncSaveButtons();
   clearTimeout(validateTimer);
   validateTimer = setTimeout(runValidate, 350);
 }
 
 async function runValidate() {
+  syncSaveButtons();
   try {
     const result = await api.post("/api/validate", { form: buildForm() });
     renderPreview(result);
@@ -1591,6 +1606,7 @@ async function reloadEffectiveConfig() {
   byId("config-path").textContent = cfg.config_path || "—";
   updateConfigSource(cfg);
   renderAll();
+  savedForm = JSON.stringify(buildForm());
   runValidate();
 }
 
@@ -1640,59 +1656,94 @@ function statusLabel(s) {
   );
 }
 
-let gameUpdateState = "unknown";
+let serverStatus = {};
+let submittingUpdate = false;
+let statusRequest = 0;
+let statusTimer;
+let savedForm = null;
+let saving = false;
+
+function updatingGame() {
+  return submittingUpdate || serverStatus.update?.state === "updating";
+}
+
+function syncSaveButtons() {
+  const clean = saving || savedForm === null || JSON.stringify(buildForm()) === savedForm;
+  byId("btn-save").disabled = clean;
+  byId("btn-save-apply").disabled = clean || updatingGame();
+}
+
+function renderServerControls() {
+  const update = serverStatus.update || {};
+  const busy = updatingGame();
+  const button = byId("btn-game-update");
+  button.disabled = busy || update.state !== "available";
+  button.classList.toggle("updating", busy);
+  button.setAttribute("aria-busy", String(busy));
+  button.title = busy
+    ? "Updating the game server…"
+    : {
+        checking: "Checking Steam for updates.",
+        available: `Update the game server to Steam build ${update.latest}.`,
+        current: `Installed Steam build ${update.installed} is current.`,
+      }[update.state] || "Steam build could not be verified.";
+  const message = byId("update-message");
+  const error = busy ? "" : update.error || "";
+  message.hidden = !error;
+  if (message.textContent !== error) message.textContent = error;
+  byId("status-chip").className = "status-chip " + (serverStatus.state || "unknown");
+  byId("status-text").textContent = busy ? "Updating…" : statusLabel(serverStatus);
+  for (const id of ["btn-start", "btn-stop", "btn-restart"]) byId(id).disabled = busy;
+  syncSaveButtons();
+}
 
 async function doGameUpdate() {
-  const button = byId("btn-game-update");
-  button.disabled = true;
+  const { running, update } = serverStatus;
+  if (updatingGame() || update?.state !== "available") return;
+  if (
+    running &&
+    !(await confirmDialog(
+      `Steam build ${update.installed} → ${update.latest}. Players will disconnect while the server updates and restarts.`,
+      "Update game server?",
+      "Update",
+    ))
+  )
+    return;
+  submittingUpdate = true;
+  renderServerControls();
   try {
-    const status = await api.get("/api/server/status");
-    if (status.update?.state !== "available") return;
-    if (
-      status.running &&
-      !(await confirmDialog(
-        `Steam build ${status.update.installed} → ${status.update.latest}. Players will disconnect while the server updates and restarts.`,
-        "Update game server?",
-        "Update",
-      ))
-    )
-      return;
-    const result = await api.post("/api/server/update", { allow_stop: status.running });
-    if (result.error) toast(result.error);
+    const result = await api.post("/api/server/update", { allow_stop: running });
+    if (result.ok) {
+      // Keep the spinner until a poll observes the outcome, even for very fast updates.
+      serverStatus = { ...serverStatus, update: { ...update, state: "updating" } };
+    } else {
+      toast(result.error || "Could not start the update.");
+    }
   } catch {
-    toast("Could not request the game server update.");
+    toast("Could not reach the dashboard. Check the connection and try again.");
   } finally {
+    submittingUpdate = false;
     await refreshStatus();
   }
 }
 
 async function refreshStatus() {
+  clearTimeout(statusTimer);
+  const request = ++statusRequest;
   try {
     const s = await api.get("/api/server/status");
-    const chip = byId("status-chip");
-    chip.className = "status-chip " + (s.state || "unknown");
-    const update = s.update || {};
-    const busy = update.state === "updating";
-    const button = byId("btn-game-update");
-    button.disabled = update.state !== "available";
-    button.title =
-      {
-        checking: "Checking Steam for updates.",
-        available: `Update the game server to Steam build ${update.latest}.`,
-        current: `Installed Steam build ${update.installed} is current.`,
-        updating: "Installing the game server update.",
-        error: update.error,
-      }[update.state] || "Steam build could not be verified.";
-    for (const id of ["btn-start", "btn-stop", "btn-restart", "btn-save-apply"]) byId(id).disabled = busy;
-    byId("status-text").textContent = busy ? "Updating…" : statusLabel(s);
-    if (update.state === "error" && gameUpdateState !== "error") toast(update.error);
-    if (gameUpdateState === "updating" && update.state === "current") toast("Game server updated.");
-    gameUpdateState = update.state;
+    if (request !== statusRequest) return;
+    if (serverStatus.update?.state === "updating" && s.update?.state === "current" && !s.update.error) {
+      toast("Game server updated.");
+    }
+    serverStatus = s;
     if (activeView === "mods" && MODS.running !== !!s.running) refreshMods();
   } catch {
-    byId("btn-game-update").disabled = true;
-    byId("status-text").textContent = "Unknown";
+    if (request !== statusRequest) return;
+    serverStatus = serverStatus.update?.state === "updating" ? { update: serverStatus.update } : {};
   }
+  renderServerControls();
+  statusTimer = setTimeout(refreshStatus, updatingGame() ? 1000 : 6000);
 }
 
 async function doStart() {
@@ -1720,22 +1771,42 @@ async function doRestart() {
   refreshLiveSoon();
 }
 
-async function doSave() {
-  const r = await api.post("/api/save", { form: buildForm() });
-  if (r.error) {
-    toast("Save failed: " + r.error);
-  } else {
-    activeConfigPath = r.path || activeConfigPath;
+async function saveConfiguration(apply) {
+  if (saving || (apply && updatingGame())) return;
+  const snapshot = JSON.stringify(buildForm());
+  if (snapshot === savedForm) return;
+  saving = true;
+  syncSaveButtons();
+  try {
+    const form = JSON.parse(snapshot);
+    const result = apply ? await applyForm(form) : await api.post("/api/save", { form });
+    if (!result) return;
+    if (!result.ok || result.error) {
+      toast((apply ? "Apply failed: " : "Save failed: ") + (result.error || "Try again."));
+      return;
+    }
+    savedForm = snapshot;
+    activeConfigPath = result.path || activeConfigPath;
     persistCarWorkspace();
-    toast("Saved to " + r.path);
-    renderPreview(r);
-    updateConfigSource(r);
+    renderPreview(result);
+    updateConfigSource(result);
+    if (apply) {
+      toast(result.restarted ? "Applied — server restarting." : "Applied. Dashboard priority is active.");
+      refreshStatus();
+      refreshLogsSoon();
+      refreshLiveSoon();
+    } else {
+      toast("Saved to " + result.path);
+    }
+  } catch {
+    toast("Could not save the configuration. Check the connection and try again.");
+  } finally {
+    saving = false;
+    syncSaveButtons();
   }
-  return r;
 }
 
-async function doSaveApply() {
-  const form = buildForm();
+async function applyForm(form) {
   const validation = await api.post("/api/validate", { form });
   if (validation.error) {
     toast("Validation failed: " + validation.error);
@@ -1747,17 +1818,7 @@ async function doSaveApply() {
     ? `Environment variables conflict with this configuration: ${conflicts.join(", ")}. Save & Apply will use the Dashboard values. We recommend removing these variables from your deployment.`
     : "Save this configuration and use Dashboard priority? A running server will restart.";
   if (!(await confirmDialog(message, "Save & Apply", "Save & Apply"))) return;
-  const r = await api.post("/api/server/apply", { form });
-  if (r.error) {
-    toast("Apply failed: " + r.error);
-  } else {
-    toast(r.restarted ? "Applied — server restarting." : "Applied. Dashboard priority is active.");
-    renderPreview(r);
-    updateConfigSource(r);
-  }
-  refreshStatus();
-  refreshLogsSoon();
-  refreshLiveSoon();
+  return api.post("/api/server/apply", { form });
 }
 
 // --- live session ---------------------------------------------------------------------------
@@ -2017,8 +2078,8 @@ function wireControls() {
   byId("btn-stop").addEventListener("click", doStop);
   byId("btn-restart").addEventListener("click", doRestart);
   byId("btn-game-update").addEventListener("click", doGameUpdate);
-  byId("btn-save").addEventListener("click", doSave);
-  byId("btn-save-apply").addEventListener("click", doSaveApply);
+  byId("btn-save").addEventListener("click", () => saveConfiguration(false));
+  byId("btn-save-apply").addEventListener("click", () => saveConfiguration(true));
   byId("config-priority").addEventListener("click", switchConfigSource);
   byId("btn-profile-save").addEventListener("click", saveProfile);
   byId("tab-config").addEventListener("click", () => setActiveView("config"));
@@ -2053,17 +2114,17 @@ async function init() {
   }
   activeConfigPath = cfg.config_path || "";
   loadForm(cfg.form);
-  restoreCarWorkspace(activeConfigPath);
   byId("config-path").textContent = cfg.config_path || "—";
   updateConfigSource(cfg);
 
   renderAll();
+  savedForm = JSON.stringify(buildForm());
+  if (restoreCarWorkspace(activeConfigPath)) renderCars();
   wireControls();
   setActiveView("config");
 
   runValidate();
   api.post("/api/server/update/check").then(refreshStatus, refreshStatus);
-  setInterval(refreshStatus, 6000);
 }
 
 init();

@@ -43,3 +43,27 @@ The dashboard SHALL install an available Steam update only after the admin selec
 - **THEN** the Update button is disabled, every open dashboard shows "Updating…" in its server status and competing game starts, restarts or updates cannot run
 - **WHEN** the update or restart fails
 - **THEN** the dashboard reports the failed step and makes the error available in the server logs. An unsuccessful install leaves the game stopped.
+
+#### Scenario: An update is submitted
+
+- **WHEN** an admin confirms an update or starts one on a stopped game
+- **THEN** the Update button immediately shows a busy indicator, retains its label and prevents another submission until the result is known
+
+#### Scenario: Retry a failed install
+
+- **WHEN** installation fails with a newer build still outstanding
+- **THEN** the dashboard keeps a readable cause and next step visible and enables Update for a manual retry in the same tab. A retry rechecks the local build and never installs a build that is already current.
+
+### Requirement: Enable save actions for configuration edits
+
+The dashboard SHALL enable Save and Save & Apply only when the configuration differs from the last loaded or successfully saved form. Save & Apply SHALL remain disabled during a game update.
+
+#### Scenario: Edit and revert
+
+- **WHEN** an admin edits a setting and then restores its original value
+- **THEN** both actions enable on the edit and disable on the revert. Viewing another tab, filtering or changing theme leaves the save state alone.
+
+#### Scenario: Save an edited form
+
+- **WHEN** a save succeeds
+- **THEN** both actions disable unless there are later edits. A failed or cancelled save leaves edits available to save again.

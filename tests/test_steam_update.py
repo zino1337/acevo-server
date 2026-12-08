@@ -43,6 +43,23 @@ class SteamBuildTests(unittest.TestCase):
             run.return_value.stdout = output.replace("OK", "FAILED")
             self.assertIsNone(steam.public_build())
 
+    def test_installer_reports_actionable_failures_without_raw_steam_output(self):
+        for code, output, hint in [
+            (5, b"FAILED (Rate Limit Exceeded)", "limiting sign-ins"),
+            (5, b"FAILED (Invalid Login Auth Code)", "Steam Guard"),
+            (5, b"FAILED", "sign in"),
+            (8, b"", "owns"),
+            (12, b"", "server logs"),
+        ]:
+            with self.subTest(code=code, hint=hint), patch.object(steam.subprocess, "run") as run:
+                run.return_value = subprocess.CompletedProcess([], code, stdout=output + b" private-account")
+                with self.assertRaises(steam.InstallError) as raised:
+                    steam.install()
+                self.assertIn(hint, str(raised.exception))
+                self.assertNotIn("private-account", str(raised.exception))
+                self.assertNotIn("exit", str(raised.exception))
+                self.assertEqual(raised.exception.exit_code, code)
+
 
 class DashboardUpdateTests(unittest.TestCase):
     def setUp(self):
@@ -133,12 +150,38 @@ class DashboardUpdateTests(unittest.TestCase):
                 self.assertEqual(start.called, running)
                 install.assert_called_once()
 
-    def test_failures_visible_and_logged(self):
+    def test_retry_after_failure_without_reloading_or_submitting_twice(self):
+        control._update = {"state": "updating", "installed": 12, "latest": 15}
+        with (
+            patch.object(steam, "install", side_effect=steam.InstallError("Try again later.", 5)),
+            patch.object(steam, "installed_build", return_value=12),
+        ):
+            control._install_build(15, False)
+            self.assertEqual(control.check_update()["state"], "available")
+            self.assertEqual(control.status()["update"]["error"], "Try again later.")
+            self.assertIn("SteamCMD exit 5", control.logs()["lines"])
+            with patch.object(control.threading, "Thread") as thread:
+                self.assertTrue(control.install_update()["ok"])
+                self.assertFalse(control.install_update()["ok"])
+                thread.assert_called_once()
+
+    def test_resume_partial_download_only_after_a_verified_attempt(self):
+        with patch.object(steam, "installed_build", return_value=None), patch.object(control.threading, "Thread"):
+            control._update = {"state": "available", "installed": 12, "latest": 15}
+            self.assertFalse(control.install_update()["ok"])
+            control._update = {"state": "updating", "installed": 12, "latest": 15}
+            with patch.object(steam, "install", side_effect=RuntimeError("Interrupted")):
+                control._install_build(15, False)
+            control._check_builds()
+            self.assertTrue(control.install_update()["ok"])
+
+    def test_failures_preserve_target_and_log_the_failed_step(self):
         for installed, failure, error in [
-            (15, RuntimeError("SteamCMD failed"), "SteamCMD failed"),
+            (12, RuntimeError("SteamCMD failed"), "SteamCMD failed"),
             (12, None, "verified"),
-            (15, None, "restart failed"),
+            (15, None, "could not restart"),
         ]:
+            control._update = {"state": "updating", "installed": 12, "latest": 15}
             with (
                 patch.object(steam, "install", side_effect=failure),
                 patch.object(steam, "installed_build", return_value=installed),
@@ -146,7 +189,10 @@ class DashboardUpdateTests(unittest.TestCase):
                 patch.object(control, "_start_locked", return_value={"ok": False, "error": "test restart"}) as start,
             ):
                 control._install_build(15, True)
-                self.assertEqual(control._update["state"], "error")
+                self.assertEqual(control._update["state"], "current" if installed == 15 else "available")
                 self.assertIn(error, control._update["error"])
                 self.assertIn(error, control.logs()["lines"])
-                self.assertEqual(start.called, error == "restart failed")
+                self.assertEqual(start.called, installed == 15)
+                if installed == 15:
+                    self.assertFalse(control.install_update()["ok"])
+                    self.assertIn("test restart", control.logs()["lines"])

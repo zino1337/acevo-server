@@ -152,7 +152,10 @@ def start() -> dict:
     with _lock:
         if _update["state"] == "updating":
             return {"ok": False, "error": "Game server update in progress."}
-        return _start_locked()
+        result = _start_locked()
+        if result["ok"] and _update["state"] == "current":
+            _update.pop("error", None)
+        return result
 
 
 def _start_locked():
@@ -277,7 +280,7 @@ def check_update():
             state in ("available", "current") and time.monotonic() - _checked_at < 300
         ):
             return _update.copy()
-        _update = {"state": "checking"}
+        _update = {**_update, "state": "checking"}
         threading.Thread(target=_check_builds, daemon=True).start()
         return _update.copy()
 
@@ -289,11 +292,18 @@ def _check_builds():
         latest = steam_update.public_build() if installed else None
     except (OSError, subprocess.SubprocessError):
         latest = None
-    state = "unknown"
-    if installed and latest:
-        state = "available" if latest > installed else "current"
     with _lock:
+        previous = _update
+        retry = previous.get("error") and previous.get("installed") and previous["installed"] < previous["latest"]
+        if retry:
+            installed = installed or previous["installed"]
+            latest = latest or previous["latest"]
+        state = "unknown"
+        if installed and latest:
+            state = "available" if latest > installed else "current"
         _update = {"state": state, "installed": installed, "latest": latest}
+        if retry and state == "available":
+            _update["error"] = previous["error"]
         _checked_at = time.monotonic()
 
 
@@ -304,6 +314,9 @@ def install_update(allow_stop=False):
             return {"ok": False, "error": "No verified update available."}
         installed = steam_update.installed_build()
         target = _update["latest"]
+        # A failed download can leave a partial manifest. SteamCMD can resume the verified update.
+        if installed is None and _update.get("error"):
+            installed = _update["installed"]
         if not installed or installed >= target:
             _update = {"state": "current" if installed else "unknown", "installed": installed, "latest": target}
             return {"ok": False, "error": "No verified update available."}
@@ -317,6 +330,7 @@ def install_update(allow_stop=False):
 
 def _install_build(target, resume):
     global _update, _checked_at
+    detail = ""
     try:
         if resume:
             with _lock:
@@ -324,23 +338,34 @@ def _install_build(target, resume):
         steam_update.install()
         installed = steam_update.installed_build()
         if not installed or installed < target:
-            raise RuntimeError("SteamCMD finished but the updated installation could not be verified.")
+            raise RuntimeError("The installed build could not be verified. Select Update to try again.")
         with _lock:
             if resume and not _shutting_down:
                 started = _start_locked()
                 if not started["ok"]:
-                    raise RuntimeError("Game updated, but restart failed: " + started["error"])
+                    detail = started["error"]
+                    raise RuntimeError("The game was updated but could not restart. Select Start to try again.")
             _update = {"state": "current", "installed": installed, "latest": target}
             _checked_at = time.monotonic()
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         message = str(exc)
         with _lock:
-            _update = {"state": "error", "error": message}
-        print(message, file=sys.stderr, flush=True)
+            installed = steam_update.installed_build() or _update.get("installed")
+            _update = {
+                "state": "current" if installed and installed >= target else "available",
+                "installed": installed,
+                "latest": target,
+                "error": message,
+            }
+            _checked_at = time.monotonic()
+        if isinstance(exc, steam_update.InstallError):
+            detail = f"SteamCMD exit {exc.exit_code}"
+        diagnostic = f"{message} ({detail})" if detail else message
+        print(diagnostic, file=sys.stderr, flush=True)
         try:
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             with LOG_FILE.open("a", encoding="utf-8") as log:
-                log.write(message + "\n")
+                log.write(diagnostic + "\n")
         except OSError:
             pass
 

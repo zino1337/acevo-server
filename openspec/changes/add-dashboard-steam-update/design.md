@@ -11,3 +11,5 @@ The button beside Restart always reads Update. It starts disabled and becomes en
 Run `scripts/update.sh` as one background operation using its existing credentials and `STEAM_VALIDATE`. Record whether the game was running before stopping it. Serialize installation with game controls, including Save & Apply, check the installed manifest after success, and restart only a previously running game. Preserve the error if installation or restart fails. Refresh the build status after installation.
 
 `AUTO_UPDATE` governs container startup. An admin can explicitly install with it off. `AUTO_START_SERVER` governs startup of the game when the dashboard boots. Restart and Save & Apply keep their existing behavior.
+
+Show a spinner on submission and while the server reports an active install. Keep a short, actionable failure message on the page. Preserve the verified target for manual retries and guard concurrent installs on the server. Compare the submitted configuration with the last acknowledged form to drive the save controls independently of status polling.

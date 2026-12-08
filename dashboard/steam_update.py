@@ -81,21 +81,31 @@ def public_build():
     return _build(_fields(output, [APP_ID, "depots", "branches", "public"]))
 
 
+class InstallError(RuntimeError):
+    def __init__(self, message, exit_code):
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
 def install():
-    # The updater uses the configured Steam account. Keep its output out of the dashboard log.
+    # Steam output may identify the account. Only fixed messages leave this function.
     result = subprocess.run(
         ["bash", str(UPDATER)],
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
     )
     if result.returncode:
-        hints = {
-            2: "Check the configured Steam username and password.",
-            5: "Check the Steam login and Steam Guard.",
-            8: "Check that the Steam account owns the dedicated server.",
-        }
-        raise RuntimeError(
-            f"SteamCMD update failed (exit {result.returncode}). {hints.get(result.returncode, '')}".strip()
-        )
+        output = result.stdout.lower()
+        if b"rate limit exceeded" in output or b"too many login" in output:
+            message = "Steam is limiting sign-ins. Wait a while, then select Update again."
+        elif b"invalid login auth code" in output or b"account logon denied" in output or b"two-factor code" in output:
+            message = "Steam needs a valid Steam Guard code. Set STEAM_AUTH_CODE and try again."
+        else:
+            message = {
+                2: "Set the Steam username and password, then try the update again.",
+                5: "Steam could not sign in. Check the configured Steam login and try again.",
+                8: "Check that the configured Steam account owns the dedicated server, then try again.",
+            }.get(result.returncode, "The game update failed. Check the server logs and try again.")
+        raise InstallError(message, result.returncode)

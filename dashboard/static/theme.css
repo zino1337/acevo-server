@@ -97,10 +97,13 @@ body {
 }
 
 /* Top app bar */
-.topbar {
+.dashboard-header {
   position: sticky;
   top: 0;
   z-index: 10;
+}
+
+.topbar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -153,6 +156,38 @@ body {
 }
 
 /* Status chip */
+.update-spinner {
+  display: none;
+}
+#btn-game-update.updating .update-spinner {
+  display: inline-block;
+  vertical-align: -0.15em;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.35em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: update-spin 0.8s linear infinite;
+}
+@keyframes update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #btn-game-update.updating .update-spinner {
+    animation: none;
+  }
+}
+#update-message {
+  margin: 0;
+  padding: 8px 20px;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 0.875rem;
+}
+
 .status-chip {
   display: inline-flex;
   align-items: center;
