@@ -27,8 +27,8 @@ import {
 } from "./dashboard_logic.mjs";
 
 const api = {
-  async get(path) {
-    const res = await fetch(path, { headers: { Accept: "application/json" } });
+  async get(path, options) {
+    const res = await fetch(path, { headers: { Accept: "application/json" }, ...options });
     return res.json();
   },
   async post(path, body) {
@@ -322,6 +322,30 @@ function confirmDialog(message, headline = "Confirm", confirmLabel = "Confirm") 
     dialog.addEventListener("cancel", cancel);
     dialog.show();
   });
+}
+
+function connectedDriverCount(data) {
+  return Math.max(Number(data.players) || 0, Array.isArray(data.drivers) ? data.drivers.length : 0);
+}
+
+let checkingRestart = false;
+async function confirmRestart(message, headline, confirmLabel) {
+  if (checkingRestart) return false;
+  checkingRestart = true;
+  let notice = "Any connected drivers will be disconnected. ";
+  try {
+    const live = await api.get("/api/server/live", { cache: "no-store", signal: AbortSignal.timeout(1500) });
+    if (typeof live?.running === "boolean" && Number.isInteger(live.players) && Array.isArray(live.drivers)) {
+      const count = live.running ? connectedDriverCount(live) : 0;
+      notice = count ? `${count} ${count === 1 ? "driver" : "drivers"} will be disconnected. ` : "";
+    }
+  } catch {
+    // Keep the generic warning if the live count is unavailable.
+  } finally {
+    checkingRestart = false;
+  }
+  if (byId("confirm-dialog").open) return false;
+  return confirmDialog(notice + message, headline, confirmLabel);
 }
 
 function saveMobileSectionState() {
@@ -1743,8 +1767,8 @@ async function doGameUpdate() {
   if (updatingGame() || update?.state !== "available") return;
   if (
     running &&
-    !(await confirmDialog(
-      `Steam build ${update.installed} → ${update.latest}. Players will disconnect while the server updates and restarts.`,
+    !(await confirmRestart(
+      `Steam build ${update.installed} → ${update.latest}. The server will restart after the update.`,
       "Update game server?",
       "Update",
     ))
@@ -1804,7 +1828,7 @@ async function doStop() {
 }
 
 async function doRestart() {
-  if (!(await confirmDialog("Restart to apply the config? Players will briefly disconnect.", "Restart server"))) return;
+  if (!(await confirmRestart("Restart the server?", "Restart server"))) return;
   const r = await api.post("/api/server/restart");
   toast(r.ok ? "Restarting…" : "Restart failed: " + (r.error || r.stderr || ""));
   refreshStatus();
@@ -1858,7 +1882,7 @@ async function applyForm(form) {
   const message = conflicts.length
     ? `Environment variables conflict with this configuration: ${conflicts.join(", ")}. Save & Apply will use the Dashboard values. We recommend removing these variables from your deployment.`
     : "Save this configuration and use Dashboard priority? A running server will restart.";
-  if (!(await confirmDialog(message, "Save & Apply", "Save & Apply"))) return;
+  if (!(await confirmRestart(message, "Save & Apply", "Save & Apply"))) return;
   return api.post("/api/server/apply", { form });
 }
 
@@ -1920,7 +1944,7 @@ function showLiveMessage(message, error = false) {
 
 function renderLive(data) {
   const drivers = Array.isArray(data.drivers) ? data.drivers : [];
-  byId("live-connected").textContent = String(Math.max(Number(data.players) || 0, drivers.length));
+  byId("live-connected").textContent = String(connectedDriverCount(data));
   byId("live-slots").textContent = String(state.server.max_players ?? "—");
   byId("live-updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
 
