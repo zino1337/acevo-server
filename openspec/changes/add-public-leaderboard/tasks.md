@@ -2,7 +2,7 @@
 
 ## 1. Record live Practice bests
 
-- [ ] 1.1 Add `-log_debug=gameplay` to the dedicated server launch in `scripts/run_server.sh`. Verify on staging that it emits the complete `[Leaderboard]: lines {` messages; use `-log_trace=gameplay` only if it does not. Record the native session start line that gives the session type, track and layout.
+- [x] 1.1 Add `-log_debug=gameplay` to the dedicated server launch in `scripts/run_server.sh`. Verify on staging that it emits the complete `[Leaderboard]: lines {` messages; use `-log_trace=gameplay` only if it does not. Record the native session start line that gives the session type, track and layout.
 - [x] 1.2 In `_tee_output`, assemble complete leaderboard messages and resolve driver, player id, model and active Practice layout. Remember each player/model's observed session best independently of SQLite and hand genuine improvements to the writer without blocking. Reset session state at the next session or server process.
 - [x] 1.3 Drop consumed leaderboard and gameplay debug lines from `server.log` and the container output. Log the single missing-verdict warning after three Practice laps without a readable message.
 - [x] 1.4 Add an anonymized regression fixture for the measured two-lap sequence. Assert that 62,454 ms is recorded during Practice and that the faster invalid 56,898 ms never is. Cover repeated, truncated, interleaved and multi-car messages, an unattributed car, a non-Practice session, and that no leaderboard line reaches the log.
@@ -23,4 +23,4 @@
 ## 4. Verify on staging
 
 - [ ] 4.1 With two drivers in one Practice, measure from the native game's timestamp on the finish-line lap message to the first browser frame showing the corresponding improved row on a visible page. Match driver, car and lap time. Record clock offset and uncertainty before and after the test. Verify the two-second bound including uncertainty, the faster invalid lap stays excluded, and the records survive a container restart.
-- [ ] 4.2 Run a Practice of at least 30 minutes with the chosen log setting. Confirm that `server.log` grows no faster than without it and that the dashboard stays responsive while a client holds idle connections on the leaderboard port.
+- [x] 4.2 Run a Practice of at least 30 minutes with the chosen log setting. Confirm that `server.log` grows no faster than without it and that the dashboard stays responsive while a client holds idle connections on the leaderboard port.

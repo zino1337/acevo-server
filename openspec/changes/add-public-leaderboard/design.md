@@ -17,6 +17,23 @@ What the measurement does and does not show:
 - The evidence is one driver and two laps. Several cars on track at once have not been measured live.
 - The meaning of the `flags` values is inferred from this one sample. The design therefore does not depend on it.
 
+### Staging acceptance on the implemented page
+
+Fleet 5134 served the image built from `c9d3c01` on 2026-12-08. One driver stayed on Suzuka East in the same KTM X-Bow GT2 for four laps. The real output with `-log_debug=gameplay` produced these browser results during Practice.
+
+| Lap        | Native finish (UTC) | Lap time | Visible best | Finish to paint |
+| ---------- | ------------------- | -------- | ------------ | --------------- |
+| 1          | 14:07:43.620        | 0:57.327 | 0:57.327     | 0.30–0.52 s     |
+| 2          | 14:08:39.854        | 0:56.235 | 0:56.235     | 0.06–0.24 s     |
+| 3, invalid | 14:09:35.585        | 0:55.731 | 0:56.235     | —               |
+| 4          | 14:10:30.308        | 0:54.723 | 0:54.723     | 0.63–0.86 s     |
+
+A visible Chromium page observed each row update between adjacent animation frames. Direct HTTP Date samples before and after each improvement bounded the server-minus-browser clock offset at +3.343 to +3.533 s, +3.336 to +3.488 s and +3.348 to +3.552 s respectively. The latency ranges include that uncertainty. Simultaneous attribution for two real drivers remains open.
+
+The 35-minute Practice configuration served the public page throughout the 30-minute observation. The dashboard's actual `server.log` contained 1,274 lines from 13:49:03.869 through 14:19:19.643 UTC, including the four laps and zero gameplay debug, trace or leaderboard lines. With one idle spectator connection the authenticated admin status returned in 99 ms. An idle spectator socket timed out in about 10 seconds. In a separate replay of the captured 246,500-byte native trace, both the ordinary-log baseline and the new output contained exactly the same 51,458 bytes.
+
+With zero drivers connected, Fleet replaced the container and restored the five-minute Practice setting. The new Practice started at 14:19:57 UTC. The public snapshot retained the same row ID, driver, car and best of 54,723 ms on Suzuka East.
+
 ## Goals / Non-Goals
 
 Goals: a valid Practice personal best is visible on an open leaderboard page within two seconds of the finish line; bests survive session rotation and container restarts; the public port cannot harm the dashboard or the game server; the code stays small.
