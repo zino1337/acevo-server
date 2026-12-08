@@ -45,6 +45,12 @@ class LeaderboardServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     timeout = 10
 
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionError, TimeoutError):
+            pass  # Closing a spectator tab can interrupt a pending read or reply.
+
     def log_request(self, *args):
         pass  # Spectator polls are normal traffic.
 
