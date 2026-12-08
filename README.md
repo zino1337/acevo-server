@@ -106,6 +106,7 @@ You can filter by driver name, track and car. New best times appear live and sta
 The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
 Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.
 To post new track records to Discord, open Discord settings in the dashboard or the leaderboard admin view and paste your channel's webhook URL.
+Turn off “Announce first record” to post only when a driver beats an existing time.
 
 ## Mod Support
 
