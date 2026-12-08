@@ -11,11 +11,13 @@ import {
   deselectCarsInCategory,
   formatLapDelta,
   formatLapTime,
+  formatSessionTime,
   liveCarDisplayName,
   matchesCarSearch,
   matchesCategoryFilters,
   matchesPiFilter,
   parseMobileSectionState,
+  parseSessionTime,
   preferredCarCategory,
   preferredTrack,
   resumableUploadError,
@@ -62,6 +64,8 @@ let logTailTimer = null;
 let liveTimer = null;
 let liveRequestPending = false;
 let activeView = "config";
+let sessionTimeFormat = "sec";
+let lastPreview = null;
 let activeConfigPath = "";
 let configSource = "env";
 let configSourceWarning = "";
@@ -187,6 +191,46 @@ function textField({ label, value, type = "text", oninput, onchange, suffix, min
 
 function numberField(opts) {
   return textField({ ...opts, type: "number" });
+}
+
+function sessionTimeField({ label, value, min = 0, max, disabled, oninput, onchange }) {
+  let committed = value;
+  const field = textField({
+    label: `${label} [${sessionTimeFormat}]`,
+    value: formatSessionTime(value, sessionTimeFormat),
+    type: sessionTimeFormat === "sec" ? "number" : "text",
+    min,
+    max,
+    disabled,
+  });
+  field.addEventListener("input", () => {
+    const seconds = parseSessionTime(field.value, sessionTimeFormat);
+    field.toggleAttribute("error", seconds === null || seconds < min || (max != null && seconds > max));
+    if (field.error) {
+      field.errorText =
+        seconds === null
+          ? sessionTimeFormat === "sec"
+            ? "Enter whole seconds."
+            : "Use minutes or m:ss, e.g. 5 or 5:30."
+          : `Enter a time from ${formatSessionTime(min, sessionTimeFormat)} to ${formatSessionTime(max, sessionTimeFormat)}.`;
+      oninput(committed);
+      return;
+    }
+    oninput(seconds);
+  });
+  field.addEventListener("change", () => {
+    if (field.error) return;
+    const seconds = parseSessionTime(field.value, sessionTimeFormat);
+    if (seconds === null) return;
+    committed = seconds;
+    field.value = formatSessionTime(seconds, sessionTimeFormat);
+    onchange?.(seconds);
+  });
+  return field;
+}
+
+function invalidSessionTime() {
+  return byId("sessions-container").querySelector("md-outlined-text-field[error]");
 }
 
 function selectField({ label, value, options, onchange }) {
@@ -832,14 +876,13 @@ function sessionCard(key, title) {
       grid.append(numberField({ label: "Laps", value: s.laps, min: 1, oninput: (v) => set(s, "laps", +v) }));
     } else {
       grid.append(
-        numberField({
-          label: "Duration [sec]",
+        sessionTimeField({
+          label: "Duration",
           value: s.length_sec,
-          min: 0,
-          oninput: (v) => set(s, "length_sec", +v),
+          oninput: (v) => set(s, "length_sec", v),
           onchange: (v) => {
-            if (+v <= 1200) s.mandatory_pitstop_enabled = false;
-            if (+v > 0) s.mandatory_pitstop_window_seconds = Math.min(s.mandatory_pitstop_window_seconds, +v);
+            if (v <= 1200) s.mandatory_pitstop_enabled = false;
+            if (v > 0) s.mandatory_pitstop_window_seconds = Math.min(s.mandatory_pitstop_window_seconds, v);
             renderSessions();
             scheduleValidate();
           },
@@ -848,9 +891,7 @@ function sessionCard(key, title) {
     }
   } else {
     grid.append(
-      full(
-        numberField({ label: "Duration [sec]", value: s.length_sec, min: 0, oninput: (v) => set(s, "length_sec", +v) }),
-      ),
+      full(sessionTimeField({ label: "Duration", value: s.length_sec, oninput: (v) => set(s, "length_sec", v) })),
     );
   }
 
@@ -863,18 +904,16 @@ function sessionCard(key, title) {
       min: 1,
       oninput: (v) => set(s, "time_multiplier", +v),
     }),
-    numberField({
-      label: "Max wait to box [sec]",
+    sessionTimeField({
+      label: "Max wait to box",
       value: s.max_wait_to_box,
-      min: 0,
-      oninput: (v) => set(s, "max_wait_to_box", +v),
+      oninput: (v) => set(s, "max_wait_to_box", v),
     }),
     full(
-      numberField({
-        label: "Overtime wait next session [sec]",
+      sessionTimeField({
+        label: "Overtime wait next session",
         value: s.overtime_waiting_next_session,
-        min: 0,
-        oninput: (v) => set(s, "overtime_waiting_next_session", +v),
+        oninput: (v) => set(s, "overtime_waiting_next_session", v),
       }),
     ),
   );
@@ -885,17 +924,15 @@ function sessionCard(key, title) {
     if (!mandatoryEligible) s.mandatory_pitstop_enabled = false;
     const mandatoryEnabled = mandatoryEligible && !!s.mandatory_pitstop_enabled;
     grid.append(
-      numberField({
-        label: "Min waiting players [sec]",
+      sessionTimeField({
+        label: "Min waiting players",
         value: s.min_waiting_for_players,
-        min: 0,
-        oninput: (v) => set(s, "min_waiting_for_players", +v),
+        oninput: (v) => set(s, "min_waiting_for_players", v),
       }),
-      numberField({
-        label: "Max waiting players [sec]",
+      sessionTimeField({
+        label: "Max waiting players",
         value: s.max_waiting_for_players,
-        min: 0,
-        oninput: (v) => set(s, "max_waiting_for_players", +v),
+        oninput: (v) => set(s, "max_waiting_for_players", v),
       }),
       switchRow(
         "Mandatory pitstop (timed races over 20 minutes)",
@@ -920,16 +957,13 @@ function sessionCard(key, title) {
         { disabled: !mandatoryEnabled },
       ),
       full(
-        numberField({
-          label: "Mandatory pitstop window [sec]",
+        sessionTimeField({
+          label: "Mandatory pitstop window",
           value: s.mandatory_pitstop_window_seconds,
           min: 1,
           max: Math.max(1, Number(s.length_sec) || 1),
           disabled: !mandatoryEnabled,
-          oninput: (v) => {
-            s.mandatory_pitstop_window_seconds = Math.min(Math.max(+v || 1, 1), Number(s.length_sec));
-            scheduleValidate();
-          },
+          oninput: (v) => set(s, "mandatory_pitstop_window_seconds", v),
         }),
       ),
     );
@@ -960,6 +994,7 @@ function renderAll() {
 }
 
 function renderPreview(result) {
+  lastPreview = result;
   const panel = byId("preview");
   panel.innerHTML = "";
   if (!result || result.error) {
@@ -994,9 +1029,12 @@ function renderPreview(result) {
   add("Grip", enumLabel(se.initial_grip));
   if (se.durations) {
     const d = se.durations;
-    const parts = isRace()
-      ? [`P ${d.practice}s`, `Q ${d.qualify}s`, `W ${d.warmup}s`, `R ${d.race}`]
-      : [`P ${d.practice}s`];
+    const duration = (s) => formatSessionTime(s, sessionTimeFormat) + (sessionTimeFormat === "sec" ? "s" : "");
+    const parts = [`P ${duration(d.practice)}`];
+    if (isRace()) {
+      const race = /LAPS/i.test(state.sessions.race.duration_type) ? `${d.race} laps` : duration(d.race);
+      parts.push(`Q ${duration(d.qualify)}`, `W ${duration(d.warmup)}`, `R ${race}`);
+    }
     add("Durations", parts.join(" · "));
   }
   panel.append(grid);
@@ -1669,7 +1707,9 @@ function updatingGame() {
 }
 
 function syncSaveButtons() {
-  const clean = saving || savedForm === null || JSON.stringify(buildForm()) === savedForm;
+  const invalid = !!invalidSessionTime();
+  byId("btn-profile-save").disabled = invalid;
+  const clean = invalid || saving || savedForm === null || JSON.stringify(buildForm()) === savedForm;
   byId("btn-save").disabled = clean;
   byId("btn-save-apply").disabled = clean || updatingGame();
 }
@@ -1971,6 +2011,7 @@ const VIEW_INDEX = { config: 0, mods: 1, live: 2, logs: 3, profiles: 4 };
 
 function setActiveView(view) {
   activeView = view;
+  byId("session-time-format").classList.toggle("hidden", view !== "config");
   byId("config-view").classList.toggle("hidden", view !== "config");
   byId("mods-view").classList.toggle("hidden", view !== "mods");
   byId("live-view").classList.toggle("hidden", view !== "live");
@@ -2075,6 +2116,19 @@ function applyInitialTheme() {
 // --- init -----------------------------------------------------------------------------------
 
 function wireControls() {
+  const formatControl = byId("session-time-format");
+  formatControl.querySelector('[value="sec"]').checked = true;
+  formatControl.addEventListener("change", (event) => {
+    const invalid = invalidSessionTime();
+    if (invalid) {
+      formatControl.querySelector(`[value="${sessionTimeFormat}"]`).checked = true;
+      invalid.focus();
+      return;
+    }
+    sessionTimeFormat = event.target.value;
+    renderSessions();
+    if (lastPreview) renderPreview(lastPreview);
+  });
   byId("btn-start").addEventListener("click", doStart);
   byId("btn-stop").addEventListener("click", doStop);
   byId("btn-restart").addEventListener("click", doRestart);

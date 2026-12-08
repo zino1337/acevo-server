@@ -63,6 +63,11 @@
         <md-primary-tab id="tab-logs">Logs</md-primary-tab>
         <md-primary-tab id="tab-profiles">Profiles</md-primary-tab>
       </md-tabs>
+      <div id="session-time-format" role="radiogroup" aria-labelledby="session-time-label">
+        <span id="session-time-label">Session times</span>
+        <label><input type="radio" name="session-time-unit" value="sec" checked />sec</label>
+        <label><input type="radio" name="session-time-unit" value="min:sec" />min:sec</label>
+      </div>
     </nav>
 
     <main id="config-view" class="layout">

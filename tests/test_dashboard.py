@@ -710,7 +710,7 @@ class FrontendStaticTests(unittest.TestCase):
         self.assertIn("Mandatory pitstop (timed races over 20 minutes)", source)
         self.assertIn("Mandatory pitstop requires refuelling", source)
         self.assertIn("Mandatory pitstop requires tyre change", source)
-        self.assertIn("Mandatory pitstop window [sec]", source)
+        self.assertIn('label: "Mandatory pitstop window"', source)
         self.assertIn("const mandatoryEligible = timedRace && Number(s.length_sec) > 1200", source)
         self.assertIn("{ disabled: !mandatoryEligible }", source)
         self.assertIn("{ disabled: !mandatoryEnabled }", source)

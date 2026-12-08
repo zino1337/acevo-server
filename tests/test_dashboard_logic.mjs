@@ -9,11 +9,13 @@ import {
   deselectCarsInCategory,
   formatLapDelta,
   formatLapTime,
+  formatSessionTime,
   liveCarDisplayName,
   matchesCarSearch,
   matchesCategoryFilters,
   matchesPiFilter,
   parseMobileSectionState,
+  parseSessionTime,
   preferredCarCategory,
   preferredTrack,
   resumableUploadError,
@@ -22,6 +24,31 @@ import {
   trackIdentity,
   uploadPercent,
 } from "../dashboard/static/dashboard_logic.mjs";
+
+test("session intervals round-trip as whole seconds, including sub-minute waits", () => {
+  for (const [seconds, minutes] of [
+    [0, "0:00"],
+    [1, "0:01"],
+    [59, "0:59"],
+    [60, "1:00"],
+    [301, "5:01"],
+    [10801, "180:01"],
+  ]) {
+    assert.equal(formatSessionTime(seconds, "min:sec"), minutes);
+    assert.equal(parseSessionTime(minutes, "min:sec"), seconds);
+    assert.equal(parseSessionTime(formatSessionTime(seconds, "sec"), "sec"), seconds);
+  }
+  assert.equal(parseSessionTime("5", "min:sec"), 300);
+  assert.equal(parseSessionTime("5", "sec"), 5);
+});
+
+test("session time inputs reject incomplete, fractional and out-of-range values", () => {
+  for (const text of ["", "1:", ":15", "1:6", "1:60", "1:23:45", "-1", "1.5", "1e2", "99999999999999999"]) {
+    assert.equal(parseSessionTime(text, "min:sec"), null);
+    assert.equal(parseSessionTime(text, "sec"), null);
+  }
+  assert.equal(parseSessionTime("1:05", "sec"), null);
+});
 
 const practice = [
   { token: "Brands Hatch|GP|GP Time Attack|3916" },

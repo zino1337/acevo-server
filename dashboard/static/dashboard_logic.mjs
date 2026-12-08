@@ -1,4 +1,19 @@
 export const trackIdentity = (token) => (token || "").split("|").slice(0, 2).join("|");
+
+export function formatSessionTime(seconds, format) {
+  if (format === "sec") return String(seconds);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export function parseSessionTime(input, format) {
+  const value = input.trim();
+  const minutes = format === "min:sec";
+  if (!(minutes ? /^\d+(?::[0-5]\d)?$/ : /^\d+$/).test(value)) return null;
+  const [whole, remainder = "0"] = value.split(":");
+  const seconds = minutes ? Number(whole) * 60 + Number(remainder) : Number(whole);
+  return Number.isSafeInteger(seconds) ? seconds : null;
+}
+
 export const MOD_UPLOAD_PROXY_LIMIT_MESSAGE =
   "The web proxy rejected the upload chunk. Increase its maximum request body size to at least 8 MiB.";
 
