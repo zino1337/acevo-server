@@ -109,7 +109,8 @@ start_xvfb() {
   fi
 }
 
-trap cleanup_runtime EXIT
+ARGUMENTS_PATH="$(mktemp)"
+trap 'cleanup_runtime; rm -f -- "${ARGUMENTS_PATH}"' EXIT
 
 run_gracefully() {
   local label="$1"
@@ -223,6 +224,7 @@ run_payload_generator() {
   echo "Generating launch payload blobs from ENV ..."
   set +e
   python3 "${PAYLOAD_GENERATOR}" \
+    --arguments-out "${ARGUMENTS_PATH}" \
     --server-out "${SERVER_PAYLOAD_PATH}" \
     --season-out "${SEASON_PAYLOAD_PATH}" \
     --report-out "${PAYLOAD_REPORT_PATH}"
@@ -288,7 +290,7 @@ run_dedicated_server() {
       cd "${dedicated_dir}"
       run_gracefully "${dedicated_name}" \
         "${PROTON_BIN}" runinprefix "./${dedicated_name}" \
-        -log_debug=gameplay \
+        -log_debug=gameplay "${EXTRA_ARGS[@]}" \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
     )
@@ -312,6 +314,7 @@ report_resource_limits
 
 run_payload_generator
 
+mapfile -d '' -t EXTRA_ARGS < "${ARGUMENTS_PATH}"
 SERVER_PAYLOAD="$(< "${SERVER_PAYLOAD_PATH}")"
 SEASON_PAYLOAD="$(< "${SEASON_PAYLOAD_PATH}")"
 [[ -n "${SERVER_PAYLOAD}" ]] || {

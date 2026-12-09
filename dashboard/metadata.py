@@ -7,7 +7,6 @@ from the values the server pipeline actually accepts (car list, tracks, enum tok
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from scripts import launch_payloads as lp
 
@@ -40,9 +39,17 @@ _RACING_CLASS_LABELS = {
 # Enum option lists: (human label, key into the raw MAPPINGS dict). Values resolve to the exact
 # enum string the server pipeline expects, so we stay in sync if those strings ever change.
 _ENUM_OPTIONS = {
+    "assist": [(v.title(), v.lower()) for v in ("OFF", "ON", "FREE")],
+    "start_mode": [
+        ("Standing Grid", "standing grid"),
+        ("RollingStart Short", "rollingstart short"),
+        ("RollingStart Full", "rollingstart full"),
+    ],
+    "traffic_quantity": [(v.title(), v) for v in lp.MAPPINGS["traffic_quantity"]],
+    "traffic_mode": [(v.title(), v) for v in lp.MAPPINGS["traffic_mode"]],
     "server_type": [("Ranked", "ranked"), ("Unranked", "unranked")],
     "tuning_type": [("Tuning Allowed", "tuningallowed"), ("Tuning Denied", "tuningdenied")],
-    "event_type": [("Practice", "practice"), ("Race Weekend", "race weekend")],
+    "event_type": [("Practice", "practice"), ("Race Weekend", "race weekend"), ("Free Roam", "free roam")],
     "initial_grip": [("Green", "green"), ("Fast", "fast"), ("Optimum", "optimum")],
     "weather": [
         ("Clear", "clear"),
@@ -52,7 +59,6 @@ _ENUM_OPTIONS = {
         ("Drizzle", "drizzle"),
         ("Rain", "rain"),
         ("Heavy Rain", "heavy rain"),
-        ("Damp", "damp"),
     ],
     "weather_behaviour": [("Static", "static"), ("Dynamic", "dynamic")],
     "duration_type": [("Time", "time"), ("Laps", "laps")],
@@ -101,6 +107,8 @@ def _car_entry(car: dict) -> dict:
 
 def track_display(track: dict) -> str:
     """Render a track the way the Windows launcher does: ``Brands Hatch GP [3,92km] (pit:32)``."""
+    if not track["track_length"]:
+        return f"{track['track']} {track['layout']} (pit:{track['max_pit_slot']})"
     km_comma = f"{track['track_length'] / 1000:.2f}".replace(".", ",")
     return f"{track['track']} {track['layout']} [{km_comma}km] (pit:{track['max_pit_slot']})"
 
@@ -112,21 +120,11 @@ def _track_entry(track: dict) -> dict:
         "track": track["track"],
         "layout": track["layout"],
         "event_name": track["event_name"],
+        "spawns": track.get("spawns", []),
+        "is_rolling_start_allowed": track.get("is_rolling_start_allowed", False),
         "length_m": track["track_length"],
         "max_pit_slot": track["max_pit_slot"],
     }
-
-
-def _events_file(name: str) -> Path:
-    return Path(lp.__file__).resolve().parent / "mappings" / name
-
-
-def _track_list(name: str) -> list[dict]:
-    try:
-        data = lp._read_json(_events_file(name))
-    except Exception:
-        return []
-    return [_track_entry(track) for track in data.get("events", [])]
 
 
 def _enum_options(key: str) -> list[dict]:
@@ -166,6 +164,7 @@ def _defaults(cfg: dict) -> dict:
     event = cfg["event_defaults"]
     race = _session_defaults(cfg, "race")
     race["duration_type"] = lp.MAPPINGS["duration_type"]["time"]
+    race["start_mode"] = "Standing_Grid"
     race["laps"] = int(cfg["session_defaults"].get("race", {}).get("duration_laps", 10))
     race_defaults = cfg["session_defaults"].get("race", {})
     race["mandatory_pitstop_enabled"] = bool(race_defaults.get("mandatory_pitstop_enabled", False))
@@ -181,6 +180,8 @@ def _defaults(cfg: dict) -> dict:
             "http_port": int(server.get("http_port", 8080)),
             "server_type": server.get("server_type"),
             "tuning_type": server.get("tuning_type"),
+            "local": False,
+            "extra_parameters": "",
             "cycle_enabled": bool(server.get("cycle_enabled", True)),
             "driver_password": "",
             "spectator_password": "",
@@ -195,9 +196,12 @@ def _defaults(cfg: dict) -> dict:
             "weather": event.get("weather"),
             "weather_behaviour": event.get("weather_behaviour"),
             "initial_grip": event.get("initial_grip"),
+            **dict.fromkeys(lp.ASSISTS, "RacingSetting_FREE"),
+            **{key: default for key, (_, default) in lp.ASSIST_PREFERENCES.items()},
             "show_only_selected": False,
         },
         "sessions": {
+            "freeroam": dict(lp.FREEROAM_DEFAULTS),
             "practice": _session_defaults(cfg, "practice"),
             "qualify": _session_defaults(cfg, "qualify"),
             "warmup": _session_defaults(cfg, "warmup"),
@@ -215,10 +219,7 @@ def build_metadata() -> dict:
         "cars": cars,
         "pi_min": min(pis) if pis else 0.0,
         "pi_max": max(pis) if pis else 100.0,
-        "tracks": {
-            "practice": _track_list("events_practice.json"),
-            "race_weekend": _track_list("events_race_weekend.json"),
-        },
+        "tracks": {name: [_track_entry(t) for t in tracks] for name, tracks in cfg["event_catalogs"].items()},
         "enums": {key: _enum_options(key) for key in _ENUM_OPTIONS},
         "categories": _categories(),
         "defaults": _defaults(cfg),

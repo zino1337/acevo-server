@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import re
+import shlex
 import struct
 import sys
 import unicodedata
@@ -61,7 +62,52 @@ SESSION_FIELDS = (
     "MAX_WAIT_TO_BOX_SECONDS",
     "OVERTIME_WAITING_NEXT_SESSION_SECONDS",
 )
+FREE_ROAM = "GameModeType_FREEROAM"
+RACE_WEEKEND = "GameModeType_RACE_WEEKEND"
+EVENT_CATALOGS = {"GameModeType_PRACTICE": "practice", RACE_WEEKEND: "race_weekend", FREE_ROAM: "freeroam"}
+# Stable form/ENV name, Windows profile field and season field.
+ASSISTS = {
+    "automatic_ignition": ("AutomaticIgnitionValue", "manual_ignition"),
+    "automatic_gearbox": ("AutomaticGearboxValue", "automatic_gearbox"),
+    "automatic_pit_limiter": ("AutomaticPitLimiterValue", "automatic_pit_limiter"),
+    "automatic_clutch": ("AutomaticClutchValue", "automatic_clutch"),
+    "automatic_clutch_on_start": ("AutomaticClutchOnStartValue", "automatic_clutch_on_start"),
+    "standing_start_assist": ("StandingStartAssistValue", "standing_start_assist"),
+    "automatic_blip": ("AutomaticThrottleBlipValue", "automatic_blip"),
+    "automatic_lights": ("AutomaticHeadlightsValue", "automatic_lights"),
+    "automatic_wipers": ("AutomaticWipersValue", "automatic_wipers"),
+    "ideal_line": ("IdealLineValue", "ideal_line"),
+}
+ASSIST_PREFERENCES = {
+    "stability_control_bypass": ("StabilityControlBypass", True),
+    "stability_control": ("StabilityControl", 0),
+    "damage_rate_bypass": ("DamageRateBypass", True),
+    "damage_rate": ("DamageRate", 100),
+}
+FREEROAM_DEFAULTS = {
+    "hour": 16,
+    "minute": 0,
+    "time_multiplier": 1,
+    "traffic_mode": "FreeRoamTrafficMode_Standard",
+    "traffic_quantity": "FreeRoamTrafficQuantity_Medium",
+    "enable_traffic_collisions": True,
+    "spawn": "Touristenfahrten",
+}
+FREE_FIELDS = {
+    "Hour": "HOUR",
+    "Minute": "MINUTE",
+    "TimeMultiplier": "TIME_MULTIPLIER",
+    "SelectedTrafficModeValue": "TRAFFIC_MODE",
+    "SelectedTrafficQuantityValue": "TRAFFIC_QUANTITY",
+    "EnableTrafficCollisions": "ENABLE_TRAFFIC_COLLISIONS",
+    "SelectedSpawnValue": "SPAWN",
+}
 ENV_BASE_KEYS = (
+    "SERVER_LOCAL",
+    "SERVER_EXTRA_PARAMETERS",
+    "RACE_START_MODE",
+    *("FREEROAM_" + key for key in (*FREE_FIELDS.values(), *DEFAULT_SESSION_DATE)),
+    *("EVENT_ASSIST_" + key.upper() for key in (*ASSISTS, *ASSIST_PREFERENCES)),
     "SERVER_LAUNCHER_JSON",
     "SERVER_NAME",
     "SERVER_MAX_PLAYERS",
@@ -112,6 +158,7 @@ STRICT_TOKEN_ENV_KEYS = {
     "RACE_DURATION_TYPE",
 }
 ACTIVE_SESSIONS = {
+    FREE_ROAM: set(),
     "GameModeType_PRACTICE": {"PRACTICE"},
     "GameModeType_RACE_WEEKEND": {"PRACTICE", "QUALIFY", "WARMUP", "RACE"},
 }
@@ -120,8 +167,9 @@ RACE_DURATION_TYPE_LAPS = "GameModeSelectionDuration_LAPS"
 MANDATORY_PITSTOP_MIN_RACE_SECONDS = 20 * 60
 
 RUNTIME_KEYS = {
-    "config_prefixes": ["SERVER_", "EVENT_", "PRACTICE_", "QUALIFY_", "WARMUP_", "RACE_", "ACEVO_"],
+    "config_prefixes": ["SERVER_", "EVENT_", "PRACTICE_", "QUALIFY_", "WARMUP_", "RACE_", "FREEROAM_", "ACEVO_"],
     "sensitive_env_keys": [
+        "SERVER_EXTRA_PARAMETERS",
         "SERVER_DRIVER_PASSWORD",
         "SERVER_SPECTATOR_PASSWORD",
         "SERVER_ADMIN_PASSWORD",
@@ -133,7 +181,15 @@ RUNTIME_KEYS = {
 
 MAPPINGS = {
     "duration_type": {"time": RACE_DURATION_TYPE_TIME, "laps": RACE_DURATION_TYPE_LAPS},
-    "event_type": {"practice": "GameModeType_PRACTICE", "race weekend": "GameModeType_RACE_WEEKEND"},
+    "event_type": {"practice": "GameModeType_PRACTICE", "race weekend": RACE_WEEKEND, "free roam": FREE_ROAM},
+    "start_mode": {
+        "standing grid": "Standing_Grid",
+        "rollingstart short": "RollingStart_Short",
+        "rollingstart full": "RollingStart_Full",
+    },
+    "traffic_mode": {v.lower(): "FreeRoamTrafficMode_" + v for v in ("Standard", "Realistic")},
+    "traffic_quantity": {v.lower(): "FreeRoamTrafficQuantity_" + v for v in ("Off", "Low", "Medium", "High")},
+    "assist": {v.lower(): "RacingSetting_" + v for v in ("OFF", "ON", "FREE")},
     "initial_grip": {"green": "InitialGrip_GREEN", "fast": "InitialGrip_FAST", "optimum": "InitialGrip_OPTIMUM"},
     "server_type": {
         "ranked": "MultiplayerServerListSessionType_RANKED",
@@ -275,7 +331,7 @@ def track_aliases(track: dict) -> tuple[str, ...]:
 
 
 def _read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def append_if_present(values: dict[str, object], target: str, source: dict, source_key: str) -> None:
@@ -314,6 +370,8 @@ def warn_unsupported_launcher_fields(launcher: LauncherImport, document: dict) -
             "ResultsPostUrl",
             "EntryListPath",
             "ResultsPath",
+            "IsLocalServer",
+            "ExtraParameters",
         }
         ignored.extend(f"Server.{key}" for key in server if key not in supported)
 
@@ -327,6 +385,8 @@ def warn_unsupported_launcher_fields(launcher: LauncherImport, document: dict) -
             "SelectedInitialGripValue",
             "SelectedTrackValue",
             "Cars",
+            *(v[0] for v in ASSISTS.values()),
+            *(v[0] for v in ASSIST_PREFERENCES.values()),
             "ShowOnlySelected",
             "ShowOnlyOfficial",
             "SelectOnlyOfficialCarsCommand",
@@ -352,6 +412,8 @@ def warn_unsupported_launcher_fields(launcher: LauncherImport, document: dict) -
             "MandatoryPitStopRefuel",
             "MandatoryPitStopTyreChange",
             "MandatoryPitStopEnabled",
+            *FREE_FIELDS,
+            "SelectedStartModeValue",
             "EnableTraffic",
             "SelectedSpawnValue",
         }
@@ -478,6 +540,10 @@ def map_launcher_sessions(launcher: LauncherImport, sessions: dict) -> None:
     if not isinstance(sessions, dict):
         return
 
+    free = sessions.get("FreeroamSession") or {}
+    if isinstance(free, dict):
+        for native, suffix in FREE_FIELDS.items():
+            append_if_present(launcher.values, "FREEROAM_" + suffix, free, native)
     session_map = {
         "PracticeSession": "PRACTICE",
         "QualifyingSession": "QUALIFY",
@@ -499,6 +565,9 @@ def map_launcher_sessions(launcher: LauncherImport, sessions: dict) -> None:
         }
         for source_key, target_key in field_map.items():
             append_if_present(launcher.values, target_key, session, source_key)
+
+        if prefix == "RACE":
+            append_if_present(launcher.values, "RACE_START_MODE", session, "SelectedStartModeValue")
 
         length = session.get("Length", session.get("Duration"))
         if length is None:
@@ -532,7 +601,7 @@ def map_launcher_sessions(launcher: LauncherImport, sessions: dict) -> None:
             launcher.values["RACE_MANDATORY_PITSTOP_ENABLED"] = session["MandatoryPitStopEnabled"]
         elif not is_laps and length_int > MANDATORY_PITSTOP_MIN_RACE_SECONDS:
             launcher.warnings.append(
-                "server_launcher.json: the official 0.9 launcher does not serialize the mandatory pitstop "
+                "server_launcher.json: the official launcher does not serialize the mandatory pitstop "
                 "enabled state; defaulting it to Off."
             )
         append_if_present(
@@ -623,6 +692,8 @@ def load_server_launcher_json(env: dict[str, str], cfg: dict, priority: str = "e
             "ResultsPostUrl": "SERVER_RESULTS_POST_URL",
             "EntryListPath": "SERVER_ENTRY_LIST_PATH",
             "ResultsPath": "SERVER_RESULTS_PATH",
+            "IsLocalServer": "SERVER_LOCAL",
+            "ExtraParameters": "SERVER_EXTRA_PARAMETERS",
         }
         for source_key, target_key in mapping.items():
             append_if_present(launcher.values, target_key, server, source_key)
@@ -636,6 +707,7 @@ def load_server_launcher_json(env: dict[str, str], cfg: dict, priority: str = "e
             "SelectedWeatherBehaviourValue": "EVENT_WEATHER_BEHAVIOUR",
             "SelectedInitialGripValue": "EVENT_INITIAL_GRIP",
             "SelectedTrackValue": "EVENT_TRACK",
+            **{native: "EVENT_ASSIST_" + key.upper() for key, (native, _) in (ASSISTS | ASSIST_PREFERENCES).items()},
         }
         for source_key, target_key in mapping.items():
             append_if_present(launcher.values, target_key, event, source_key)
@@ -705,23 +777,12 @@ def _load_static_config() -> dict:
     except Exception:
         bundled_cars = []
 
-    tracks_by_event: dict[str, dict[str, dict]] = {"GameModeType_PRACTICE": {}, "GameModeType_RACE_WEEKEND": {}}
-
-    try:
-        practice_tracks = _read_json(scripts_dir / "mappings" / "events_practice.json")
-        for track in practice_tracks.get("events", []):
-            for alias in track_aliases(track):
-                tracks_by_event["GameModeType_PRACTICE"][alias] = track
-    except Exception:
-        pass
-
-    try:
-        race_tracks = _read_json(scripts_dir / "mappings" / "events_race_weekend.json")
-        for track in race_tracks.get("events", []):
-            for alias in track_aliases(track):
-                tracks_by_event["GameModeType_RACE_WEEKEND"][alias] = track
-    except Exception:
-        pass
+    tracks_by_event = {}
+    catalogs = {}
+    for mode, name in EVENT_CATALOGS.items():
+        events = _read_json(scripts_dir / "mappings" / f"events_{name}.json")["events"]
+        catalogs[name] = events
+        tracks_by_event[mode] = {alias: track for track in events for alias in track_aliases(track)}
 
     session_defaults = {prefix: defaults.get("sessions", {}).get(prefix.lower(), {}) for prefix in SESSION_PREFIXES}
 
@@ -736,6 +797,7 @@ def _load_static_config() -> dict:
         "mappings": mappings,
         "bundled_cars_data": bundled_cars,
         "tracks_by_event": tracks_by_event,
+        "event_catalogs": catalogs,
         "supported_key_order": supported_key_order,
         "supported_keys": set(supported_key_order),
     }
@@ -838,7 +900,7 @@ class EnvState:
             return default
         try:
             value = int(float(raw)) if source == "json" else int(raw)
-        except ValueError:
+        except (ValueError, OverflowError):
             self.warn(f"{key}: unknown integer '{raw}', using default '{default}'.")
             self.set(key, default, "fallback", f"invalid integer: {raw}")
             return default
@@ -904,7 +966,7 @@ def resolve_track(state: EnvState, cfg: dict, event_type: str) -> dict:
     lookup = cfg["tracks_by_event"].get(event_type, {})
 
     default_track_label = normalize_label(cfg["event_defaults"].get("track", ""))
-    fallback = lookup.get(default_track_label)
+    fallback = cfg["event_catalogs"]["freeroam"][0] if event_type == FREE_ROAM else lookup.get(default_track_label)
 
     if fallback is None:
         if event_type == "GameModeType_PRACTICE":
@@ -928,7 +990,7 @@ def resolve_track(state: EnvState, cfg: dict, event_type: str) -> dict:
         state.set("EVENT_TRACK", track_env_token(track), source)
         return track
 
-    if source == "env" and "|" in raw:
+    if source == "env" and "|" in raw and event_type != FREE_ROAM:
         try:
             custom = parse_track_token(raw, fallback["max_pit_slot"])
             state.set("EVENT_TRACK", track_env_token(custom), source)
@@ -1351,17 +1413,74 @@ def add_mandatory_pitstop_config(
     game["requires_tyre_change"] = requires_tyre_change
 
 
+def build_freeroam_config(state: EnvState, cfg: dict, track: dict) -> dict:
+    parks = [p["name"] for p in track["spawns"]]
+    park = state.enum("FREEROAM_SPAWN", normalize_enum_map({p: p for p in parks}), parks[0])
+    clock = {
+        key: state.integer_in_range("FREEROAM_" + key, DEFAULT_SESSION_DATE[key], *bounds)
+        for key, bounds in SESSION_DATE_RANGES.items()
+    }
+    for key, default, low, high in (("HOUR", 16, 0, 23), ("MINUTE", 0, 0, 59), ("TIME_MULTIPLIER", 1, 1, 48)):
+        clock[key] = state.integer_in_range("FREEROAM_" + key, default, low, high)
+    return {
+        "freeroam_time_of_day": session_time(clock),
+        "freeroam_spawn_park": parks.index(park),
+        "freeroam_traffic_mode": state.enum(
+            "FREEROAM_TRAFFIC_MODE", cfg["mappings"]["traffic_mode"], "FreeRoamTrafficMode_Standard"
+        ),
+        "freeroam_traffic_quantity": state.enum(
+            "FREEROAM_TRAFFIC_QUANTITY", cfg["mappings"]["traffic_quantity"], "FreeRoamTrafficQuantity_Medium"
+        ),
+        "freeroam_enable_traffic_collisions": state.boolean("FREEROAM_ENABLE_TRAFFIC_COLLISIONS", True),
+    }
+
+
+def ignition_setting(value: str) -> str:
+    return {"RacingSetting_ON": "RacingSetting_OFF", "RacingSetting_OFF": "RacingSetting_ON"}.get(value, value)
+
+
+def build_assists(state: EnvState, cfg: dict) -> dict:
+    preset = {"type": "AssistPresetListType_CUSTOM"}
+    for key, (_, wire) in ASSISTS.items():
+        setting = state.enum("EVENT_ASSIST_" + key.upper(), cfg["mappings"]["assist"], "RacingSetting_FREE")
+        preset[wire] = ignition_setting(setting) if wire == "manual_ignition" else setting
+    bypass = state.boolean("EVENT_ASSIST_STABILITY_CONTROL_BYPASS", True)
+    stability = state.integer_in_range("EVENT_ASSIST_STABILITY_CONTROL", 0, 0, 100) / 100
+    state.boolean("EVENT_ASSIST_DAMAGE_RATE_BYPASS", True)
+    damage = state.integer_in_range("EVENT_ASSIST_DAMAGE_RATE", 100, 0, 100)
+    preset.update(
+        stability_control_min=0 if bypass else stability,
+        stability_control_max=1 if bypass else stability,
+        stability_control=0 if bypass else stability,
+        damage_rate=damage / 100 - 1,
+    )
+    return preset
+
+
 def build_game_config(
-    state: EnvState, cfg: dict, sessions: dict[str, dict], event_type: str, race_duration_type: str
+    state: EnvState, cfg: dict, sessions: dict[str, dict], event_type: str, race_duration_type: str, track: dict
 ) -> dict:
+    if event_type == FREE_ROAM:
+        return build_freeroam_config(state, cfg, track)
     game: dict[str, object] = {}
     for prefix, name in SESSION_NAMES.items():
         session = sessions[prefix]
+        if not session["ACTIVE"]:
+            continue
         game[f"{name}_duration"] = int(session["DURATION_SECONDS"])
         game[f"{name}_time_of_day"] = session_time(session)
         game[f"{name}_overtime_waiting_next_session"] = int(session["OVERTIME_WAITING_NEXT_SESSION_SECONDS"])
         game[f"{name}_max_wait_to_box"] = int(session["MAX_WAIT_TO_BOX_SECONDS"])
 
+    if event_type != RACE_WEEKEND:
+        add_mandatory_pitstop_config(state, cfg, sessions, event_type, race_duration_type, game)
+        return game
+    start = state.enum("RACE_START_MODE", cfg["mappings"]["start_mode"], "Standing_Grid")
+    if start != "Standing_Grid" and not track.get("is_rolling_start_allowed"):
+        state.warn("RACE_START_MODE: rolling starts are unavailable on this layout; using Standing Grid.")
+        start = "Standing_Grid"
+        state.set("RACE_START_MODE", start, "fallback", "layout does not allow rolling starts")
+    game["race_start_mode"] = start
     game["race_duration_type"] = race_duration_type
     race_laps_default = race_duration_laps_default(cfg)
     if not sessions["RACE"]["ACTIVE"]:
@@ -1411,11 +1530,15 @@ def build_season_doc(
         "event_name": str(track["event_name"]),
         "track_length": str(track["track_length"]),
     }
+    weather_options = mappings["weather"]
+    if event_type == FREE_ROAM:
+        weather_options = {key: value for key, value in weather_options.items() if value != MAPPINGS["weather"]["damp"]}
     return {
         "game_type": event_type,
-        "game_config": build_game_config(state, cfg, sessions, event_type, race_duration_type),
+        "game_config": build_game_config(state, cfg, sessions, event_type, race_duration_type, track),
+        "asssist_preset": build_assists(state, cfg),
         "event": event,
-        "weather_type": state.enum("EVENT_WEATHER", mappings["weather"], defaults["weather"]),
+        "weather_type": state.enum("EVENT_WEATHER", weather_options, defaults["weather"]),
         "weather_behaviour": state.enum(
             "EVENT_WEATHER_BEHAVIOUR",
             mappings["weather_behaviour"],
@@ -1459,13 +1582,35 @@ def build_report(cfg: dict, state: EnvState, server_doc: dict, season_doc: dict)
             "weather": season_doc["weather_type"],
             "weather_behaviour": season_doc["weather_behaviour"],
             "initial_grip": season_doc["initial_grip"],
-            "durations": {name: game[f"{name}_duration"] for name in SESSION_NAMES.values()},
+            "freeroam": game if season_doc["game_type"] == FREE_ROAM else {},
+            "race_start_mode": game.get("race_start_mode"),
+            "durations": {
+                name: game[f"{name}_duration"] for name in SESSION_NAMES.values() if f"{name}_duration" in game
+            },
         },
     }
 
 
+def resolve_launch_options(state: EnvState) -> dict:
+    local = state.boolean("SERVER_LOCAL", False)
+    extra = state.string("SERVER_EXTRA_PARAMETERS", "", allow_empty=True)
+    try:
+        extra_args = shlex.split(extra)
+        if any(
+            "\x00" in arg or arg.lower().split("=")[0] in {"-serverconfig", "-seasondefinition"} for arg in extra_args
+        ):
+            raise ValueError("reserved option or invalid argument")
+    except ValueError:
+        state.warn(
+            "SERVER_EXTRA_PARAMETERS: invalid quoting, reserved option or invalid argument; ignoring extra parameters."
+        )
+        state.set("SERVER_EXTRA_PARAMETERS", "", "fallback", "invalid argument list")
+        extra_args = []
+    return {"local": local, "extra_parameters": extra, "argv": (["-no_lobby"] if local else []) + extra_args}
+
+
 def build_documents_with_report(
-    env: dict[str, str], config_priority: str | None = None
+    env: dict[str, str], config_priority: str | None = None, *, launch_options: dict | None = None
 ) -> tuple[dict, dict, list[str], dict]:
     cfg = load_config()
     if config_priority in CONFIG_PRIORITIES:
@@ -1489,6 +1634,16 @@ def build_documents_with_report(
 
     server_doc = build_server_doc(state, cfg, event_type, selected_cars, track)
     season_doc = build_season_doc(state, cfg, event_type, track, sessions, race_duration_type)
+    options = resolve_launch_options(state)
+    if launch_options is not None:
+        launch_options.update(options)
+    for key in cfg["supported_key_order"]:
+        prefix = key.split("_", 1)[0]
+        if (prefix == "FREEROAM" and event_type != FREE_ROAM) or (
+            prefix in SESSION_PREFIXES and prefix not in ACTIVE_SESSIONS[event_type]
+        ):
+            if state.resolved.get(key, {}).get("source") != "fallback":
+                state.set(key, None, "ignored_by_event_type", f"ignored because EVENT_TYPE={event_type}")
     report = build_report(cfg, state, server_doc, season_doc)
     return server_doc, season_doc, state.warnings, report
 
@@ -1532,10 +1687,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--server-out", default="/tmp/acevo-serverconfig.b64")
     parser.add_argument("--season-out", default="/tmp/acevo-seasondefinition.b64")
     parser.add_argument("--report-out", default="/tmp/acevo-resolved-env.json")
+    parser.add_argument("--arguments-out", help="Write additional process arguments as NUL-separated UTF-8")
     parser.add_argument("--print-json", action="store_true")
     parser.add_argument("--print-report", action="store_true")
     args = parser.parse_args(argv)
-    server_doc, season_doc, warnings, report = build_documents_with_report(dict(os.environ))
+    options = {}
+    server_doc, season_doc, warnings, report = build_documents_with_report(dict(os.environ), launch_options=options)
+    if args.arguments_out:
+        Path(args.arguments_out).write_bytes(b"".join(arg.encode() + b"\0" for arg in options["argv"]))
 
     for warning in warnings:
         print(f"WARN: {warning}", file=sys.stderr)

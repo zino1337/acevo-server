@@ -7,6 +7,7 @@ import { bindDiscordSettings } from "./discord-settings.js";
 import {
   MOD_UPLOAD_PROXY_LIMIT_MESSAGE,
   carPerformanceLabel,
+  carCategoryLabel,
   categoryFilterDefaults,
   deselectCarsInCategory,
   formatLapDelta,
@@ -88,8 +89,10 @@ const mobileSectionState = (() => {
 
 const byId = (id) => document.getElementById(id);
 const isRace = () => /RACE_WEEKEND/i.test(state.event.type || "");
-const trackList = () => (isRace() ? META.tracks.race_weekend : META.tracks.practice);
-const allTracks = () => [...META.tracks.practice, ...META.tracks.race_weekend];
+const isFreeRoam = () => state.event.type === "GameModeType_FREEROAM";
+const trackList = () =>
+  isFreeRoam() ? META.tracks.freeroam : isRace() ? META.tracks.race_weekend : META.tracks.practice;
+const allTracks = () => Object.values(META.tracks).flat();
 const lastTrackPerMode = new Map();
 
 function persistCarWorkspace() {
@@ -240,6 +243,7 @@ function selectField({ label, value, options, onchange }) {
     const option = document.createElement("md-select-option");
     option.value = String(opt.value);
     if (String(opt.value) === String(value)) option.selected = true;
+    option.disabled = !!opt.disabled;
     option.textContent = opt.label;
     select.appendChild(option);
   }
@@ -445,6 +449,8 @@ function renderServer() {
       max: pit,
       oninput: (v) => set(s, "max_players", +v),
     }),
+    switchRow("Cycle sessions", s.cycle_enabled, (v) => set(s, "cycle_enabled", v)),
+    switchRow("Local Server", s.local, (v) => set(s, "local", v)),
     selectField({
       label: "Server Type",
       value: s.server_type,
@@ -457,10 +463,20 @@ function renderServer() {
       options: META.enums.tuning_type,
       onchange: (v) => set(s, "tuning_type", v),
     }),
-    switchRow("Cycle sessions", s.cycle_enabled, (v) => set(s, "cycle_enabled", v)),
     passwordField("Driver Password", s.driver_password, (v) => set(s, "driver_password", v)),
     passwordField("Admin Password", s.admin_password, (v) => set(s, "admin_password", v)),
     passwordField("Spectator Password", s.spectator_password, (v) => set(s, "spectator_password", v)),
+    full(
+      textField({ label: "Entry List Path", value: s.entry_list_path, oninput: (v) => set(s, "entry_list_path", v) }),
+    ),
+    full(textField({ label: "Results Path", value: s.results_path, oninput: (v) => set(s, "results_path", v) })),
+    full(
+      textField({
+        label: "Extra parameters",
+        value: s.extra_parameters,
+        oninput: (v) => set(s, "extra_parameters", v),
+      }),
+    ),
   );
 }
 
@@ -483,10 +499,6 @@ function renderAdvanced() {
         oninput: (v) => set(s, "results_post_url", v),
       }),
     ),
-    full(
-      textField({ label: "Entry List Path", value: s.entry_list_path, oninput: (v) => set(s, "entry_list_path", v) }),
-    ),
-    full(textField({ label: "Results Path", value: s.results_path, oninput: (v) => set(s, "results_path", v) })),
   );
 }
 
@@ -503,6 +515,7 @@ function renderEvent() {
         lastTrackPerMode.set(e.type, e.track);
         const previousTrack = e.track;
         e.type = v;
+        if (isFreeRoam() && e.weather === "GameModeSelectionWeatherType_DAMP") e.weather = META.enums.weather[0].value;
         if (!/RACE_WEEKEND/i.test(v)) state.sessions.race.mandatory_pitstop_enabled = false;
         const tracks = trackList();
         const remembered = lastTrackPerMode.get(v);
@@ -531,8 +544,15 @@ function renderEvent() {
     selectField({
       label: "Weather",
       value: e.weather,
-      options: META.enums.weather,
-      onchange: (v) => set(e, "weather", v),
+      options:
+        e.weather === "GameModeSelectionWeatherType_DAMP" && !isFreeRoam()
+          ? [...META.enums.weather, { label: "Damp (legacy)", value: e.weather, disabled: true }]
+          : META.enums.weather,
+      onchange: (v) => {
+        const legacy = e.weather === "GameModeSelectionWeatherType_DAMP";
+        set(e, "weather", v);
+        if (legacy) renderEvent();
+      },
     }),
     full(
       selectField({
@@ -546,11 +566,87 @@ function renderEvent() {
           const pit = trackPit(v);
           if (state.server.max_players > pit) state.server.max_players = pit;
           renderServer();
+          renderSessions();
           scheduleValidate();
         },
       }),
     ),
   );
+}
+
+function rangeField(label, obj, key, min, max, unit, disabled = false) {
+  const wrap = document.createElement("label");
+  const caption = document.createElement("span");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  Object.assign(slider, { min, max, value: obj[key], disabled });
+  slider.setAttribute("aria-label", label);
+  const show = () => {
+    caption.textContent = label + " " + slider.value + unit;
+  };
+  slider.addEventListener("input", () => {
+    set(obj, key, Number(slider.value));
+    show();
+  });
+  show();
+  wrap.className = "launcher-range";
+  wrap.append(caption, slider);
+  return wrap;
+}
+
+function renderAssists() {
+  const e = state.event;
+  const grid = byId("assist-fields");
+  grid.replaceChildren();
+  const labels = {
+    automatic_ignition: "Automatic Ignition",
+    automatic_gearbox: "Automatic Gearbox",
+    automatic_pit_limiter: "Automatic Pit Limiter",
+    automatic_clutch: "Automatic Clutch",
+    automatic_clutch_on_start: "Auto Clutch On Start",
+    standing_start_assist: "Standing Start Assist",
+    automatic_blip: "Automatic Throttle Blip",
+    automatic_lights: "Automatic Headlights",
+    automatic_wipers: "Automatic Wipers",
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    grid.append(selectField({ label, value: e[key], options: META.enums.assist, onchange: (v) => set(e, key, v) }));
+  }
+  grid.append(
+    switchRow("Bypass stability control", e.stability_control_bypass, (v) => {
+      set(e, "stability_control_bypass", v);
+      renderAssists();
+    }),
+    rangeField("Stability Control", e, "stability_control", 0, 100, "%", e.stability_control_bypass),
+    rangeField("Damage Rate", e, "damage_rate", 0, 100, "%"),
+  );
+}
+
+function wireEventTabs() {
+  const tabs = [...byId("event-tabs").querySelectorAll('[role="tab"]')];
+  function activate(selected) {
+    for (const tab of tabs) {
+      const on = tab === selected;
+      tab.tabIndex = on ? 0 : -1;
+      tab.setAttribute("aria-selected", String(on));
+      byId(tab.getAttribute("aria-controls")).hidden = !on;
+    }
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => activate(tab));
+    tab.addEventListener("keydown", (event) => {
+      const next = {
+        ArrowLeft: (i + tabs.length - 1) % tabs.length,
+        ArrowRight: (i + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      activate(tabs[next]);
+      tabs[next].focus();
+    });
+  });
 }
 
 function categoryGroup() {
@@ -624,8 +720,7 @@ function updateSearchModeControls() {
   document.querySelectorAll(".category-group md-checkbox").forEach((checkbox) => {
     checkbox.disabled = searching;
   });
-  const slider = byId("cars-pi-filter");
-  if (slider) slider.disabled = searching;
+  for (const slider of document.querySelectorAll(".pi-row input")) slider.disabled = searching;
   const onlySelected = byId("cars-only-selected");
   if (onlySelected) onlySelected.disabled = searching;
   const label = document.querySelector(".cars-category-label");
@@ -637,27 +732,35 @@ function updateSearchModeControls() {
 function piRow() {
   const row = document.createElement("div");
   row.className = "pi-row";
-  const label = document.createElement("span");
-  const update = () => {
-    label.textContent = `Pi ${carFilters.piMin.toFixed(1)} – ${carFilters.piMax.toFixed(1)}`;
-  };
-  const slider = document.createElement("md-slider");
-  slider.id = "cars-pi-filter";
-  slider.range = true;
-  slider.min = META.pi_min;
-  slider.max = META.pi_max;
-  slider.step = 0.1;
-  slider.valueStart = carFilters.piMin;
-  slider.valueEnd = carFilters.piMax;
-  slider.labeled = true;
-  slider.addEventListener("input", () => {
-    carFilters.piMin = slider.valueStart;
-    carFilters.piMax = slider.valueEnd;
+  for (const [key, caption] of [
+    ["piMin", "Minimum PI"],
+    ["piMax", "Maximum PI"],
+  ]) {
+    const field = document.createElement("label");
+    const label = document.createElement("span");
+    const slider = document.createElement("input");
+    Object.assign(slider, {
+      type: "range",
+      min: META.pi_min.toFixed(1),
+      max: META.pi_max.toFixed(1),
+      step: 0.1,
+      value: carFilters[key],
+    });
+    const update = () => {
+      label.textContent = caption + " " + Number(slider.value).toFixed(1);
+    };
+    slider.addEventListener("input", () => {
+      const value = Number(slider.value);
+      carFilters[key] = key === "piMin" ? Math.min(value, carFilters.piMax) : Math.max(value, carFilters.piMin);
+      slider.value = carFilters[key];
+      update();
+      renderCarList();
+    });
     update();
-    renderCarList();
-  });
-  update();
-  row.append(label, slider);
+    field.className = "launcher-range";
+    field.append(label, slider);
+    row.append(field);
+  }
   return row;
 }
 
@@ -684,8 +787,7 @@ function renderCars() {
   categoryLabel.className = "cars-category-label";
   categoryLabel.textContent = "Categories · hiding clears selection";
   categoryFilter.append(categoryLabel, categoryGroup());
-  toolbar.append(categoryFilter);
-  toolbar.append(piRow());
+  toolbar.append(piRow(), categoryFilter);
 
   const filterRow = document.createElement("div");
   filterRow.className = "cars-filter-row";
@@ -701,7 +803,20 @@ function renderCars() {
   const onlySpan = document.createElement("span");
   onlySpan.textContent = "Show only selected";
   onlyWrap.append(onlyCb, onlySpan);
-  filterRow.append(onlyWrap);
+  const official = document.createElement("button");
+  official.type = "button";
+  official.className = "official-cars";
+  official.textContent = "Select only official cars";
+  official.addEventListener("click", () => {
+    for (const car of META.cars) {
+      carState.get(car.internal_name).is_selected = !car.is_mod;
+      if (!car.is_mod) ensureCarCategoryVisible(car);
+    }
+    persistCarWorkspace();
+    renderCars();
+    scheduleValidate();
+  });
+  filterRow.append(onlyWrap, official);
   toolbar.append(filterRow);
 
   container.append(toolbar);
@@ -713,22 +828,26 @@ function renderCars() {
   const allVisibleCb = document.createElement("md-checkbox");
   allVisibleCb.id = "cars-all-visible";
   allVisibleCb.addEventListener("change", () => setAllVisible(allVisibleCb.checked));
-  const allVisibleSpan = document.createElement("span");
-  allVisibleSpan.textContent = "Select all shown";
-  allVisibleWrap.append(allVisibleCb, allVisibleSpan);
-  const ballastHeader = document.createElement("span");
-  ballastHeader.className = "cars-list-header-label";
-  ballastHeader.textContent = "Ballast";
-  const restrictorHeader = document.createElement("span");
-  restrictorHeader.className = "cars-list-header-label";
-  restrictorHeader.textContent = "Restr.";
-  header.append(allVisibleWrap, ballastHeader, restrictorHeader);
-  container.append(header);
-
+  allVisibleCb.setAttribute("aria-label", "Select all shown");
+  allVisibleWrap.title = "Select all shown";
+  allVisibleWrap.append(allVisibleCb);
+  header.append(allVisibleWrap);
+  for (const label of ["Car", "Category", "PI", "Ballast", "Restr."]) {
+    const column = document.createElement("span");
+    column.textContent = label;
+    header.append(column);
+  }
+  const table = document.createElement("div");
+  table.className = "car-table";
+  const contents = document.createElement("div");
+  contents.className = "car-table-content";
+  contents.append(header);
+  table.append(contents);
+  container.append(table);
   const list = document.createElement("div");
   list.className = "cars-list";
   list.id = "cars-list";
-  container.append(list);
+  contents.append(list);
 
   const meta = document.createElement("div");
   meta.className = "cars-meta";
@@ -801,9 +920,11 @@ function renderCarList() {
     name.title = car.display_name;
     const pi = document.createElement("div");
     pi.className = "car-pi";
-    pi.textContent = carPerformanceLabel(car, META.categories);
-    pi.title = pi.textContent;
-    nameWrap.append(name, pi);
+    pi.textContent = car.is_mod ? "—" : Number(car.pi).toFixed(1);
+    pi.title = carPerformanceLabel(car, META.categories);
+    const category = document.createElement("span");
+    category.textContent = carCategoryLabel(car, META.categories);
+    nameWrap.append(name);
 
     const ballast = textField({
       label: "Ballast",
@@ -829,7 +950,7 @@ function renderCarList() {
       },
     });
 
-    row.append(cb, nameWrap, ballast, restrictor);
+    row.append(cb, nameWrap, category, pi, ballast, restrictor);
     list.append(row);
   }
   updateCarMeta(shown);
@@ -871,6 +992,36 @@ function setAllVisible(value) {
   scheduleValidate();
 }
 
+function sessionClock(session) {
+  const group = document.createElement("fieldset");
+  group.className = "session-clock";
+  const title = document.createElement("legend");
+  title.textContent = "Hour of the day";
+  group.append(title);
+  for (const [part, maximum] of [
+    ["hour", 23],
+    ["minute", 59],
+  ]) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.maxLength = 2;
+    input.setAttribute("aria-label", part);
+    const display = () => {
+      input.value = String(session[part]).padStart(2, "0");
+    };
+    display();
+    input.addEventListener("change", () => {
+      if (/^\d{1,2}$/.test(input.value) && Number(input.value) <= maximum) set(session, part, Number(input.value));
+      else toast("Enter a valid 24-hour time.");
+      display();
+    });
+    if (part === "minute") group.append(":");
+    group.append(input);
+  }
+  return group;
+}
+
 function sessionCard(key, title) {
   const card = document.createElement("div");
   card.className = "card";
@@ -882,6 +1033,32 @@ function sessionCard(key, title) {
   grid.className = "field-grid";
   const s = state.sessions[key];
 
+  if (key === "freeroam") {
+    const track = trackList().find((t) => t.token === state.event.track) || trackList()[0];
+    const spawns = track.spawns.map((p) => ({ label: p.name + " [" + p.max_pit_slot + "]", value: p.name }));
+    grid.append(
+      sessionClock(s),
+      rangeField("Time Multiplier", s, "time_multiplier", 1, 48, "×"),
+      selectField({
+        label: "Traffic behaviour",
+        value: s.traffic_mode,
+        options: META.enums.traffic_mode,
+        onchange: (v) => set(s, "traffic_mode", v),
+      }),
+      selectField({
+        label: "Traffic quantity",
+        value: s.traffic_quantity,
+        options: META.enums.traffic_quantity,
+        onchange: (v) => set(s, "traffic_quantity", v),
+      }),
+      switchRow("Enable traffic collisions", s.enable_traffic_collisions, (v) =>
+        set(s, "enable_traffic_collisions", v),
+      ),
+      full(selectField({ label: "Spawn", value: s.spawn, options: spawns, onchange: (v) => set(s, "spawn", v) })),
+    );
+    card.append(h, grid);
+    return card;
+  }
   if (key === "race") {
     grid.append(
       selectField({
@@ -920,29 +1097,30 @@ function sessionCard(key, title) {
   }
 
   grid.append(
-    numberField({ label: "Hour", value: s.hour, min: 0, max: 23, oninput: (v) => set(s, "hour", +v) }),
-    numberField({ label: "Minute", value: s.minute, min: 0, max: 59, oninput: (v) => set(s, "minute", +v) }),
-    numberField({
-      label: "Time Multiplier",
-      value: s.time_multiplier,
-      min: 1,
-      oninput: (v) => set(s, "time_multiplier", +v),
-    }),
+    sessionClock(s),
+    rangeField("Time Multiplier", s, "time_multiplier", 1, Math.max(48, s.time_multiplier), "×"),
     sessionTimeField({
       label: "Max wait to box",
       value: s.max_wait_to_box,
       oninput: (v) => set(s, "max_wait_to_box", v),
     }),
-    full(
-      sessionTimeField({
-        label: "Overtime wait next session",
-        value: s.overtime_waiting_next_session,
-        oninput: (v) => set(s, "overtime_waiting_next_session", v),
-      }),
-    ),
+    sessionTimeField({
+      label: "Overtime wait next session",
+      value: s.overtime_waiting_next_session,
+      oninput: (v) => set(s, "overtime_waiting_next_session", v),
+    }),
   );
 
   if (key === "race") {
+    const rolling = trackList().find((t) => t.token === state.event.track)?.is_rolling_start_allowed;
+    grid.append(
+      selectField({
+        label: "Start mode",
+        value: s.start_mode,
+        options: META.enums.start_mode.map((o) => ({ ...o, disabled: !rolling && o.value !== "Standing_Grid" })),
+        onchange: (v) => set(s, "start_mode", v),
+      }),
+    );
     const timedRace = !/LAPS/i.test(s.duration_type);
     const mandatoryEligible = timedRace && Number(s.length_sec) > 1200;
     if (!mandatoryEligible) s.mandatory_pitstop_enabled = false;
@@ -1000,7 +1178,8 @@ function sessionCard(key, title) {
 function renderSessions() {
   const container = byId("sessions-container");
   container.innerHTML = "";
-  container.append(sessionCard("practice", "Practice"));
+  if (isFreeRoam()) container.append(sessionCard("freeroam", "FreeRoam"));
+  else container.append(sessionCard("practice", "Practice"));
   if (isRace()) {
     container.append(sessionCard("qualify", "Qualify"));
     container.append(sessionCard("warmup", "Warmup"));
@@ -1012,6 +1191,7 @@ function renderSessions() {
 function renderAll() {
   renderServer();
   renderAdvanced();
+  renderAssists();
   renderEvent();
   renderCars();
   renderSessions();
@@ -1051,7 +1231,17 @@ function renderPreview(result) {
   add("Track", trackDisplay(se.track));
   add("Weather", enumLabel(se.weather));
   add("Grip", enumLabel(se.initial_grip));
-  if (se.durations) {
+  if (se.freeroam?.freeroam_time_of_day) {
+    const t = se.freeroam.freeroam_time_of_day;
+    add("Clock", String(t.hour).padStart(2, "0") + ":" + String(t.minute).padStart(2, "0") + " ×" + t.time_multiplier);
+    add("Spawn", state.sessions.freeroam.spawn);
+    add(
+      "Traffic",
+      enumLabel(se.freeroam.freeroam_traffic_mode) + " · " + enumLabel(se.freeroam.freeroam_traffic_quantity),
+    );
+  }
+  if (se.race_start_mode) add("Start", enumLabel(se.race_start_mode));
+  if (se.durations && Object.hasOwn(se.durations, "practice")) {
     const d = se.durations;
     const duration = (s) => formatSessionTime(s, sessionTimeFormat) + (sessionTimeFormat === "sec" ? "s" : "");
     const parts = [`P ${duration(d.practice)}`];
@@ -1111,6 +1301,7 @@ function loadForm(saved) {
     practice: { ...d.sessions.practice, ...(saved?.sessions?.practice || {}) },
     qualify: { ...d.sessions.qualify, ...(saved?.sessions?.qualify || {}) },
     warmup: { ...d.sessions.warmup, ...(saved?.sessions?.warmup || {}) },
+    freeroam: { ...d.sessions.freeroam, ...(saved?.sessions?.freeroam || {}) },
     race: { ...d.sessions.race, ...(saved?.sessions?.race || {}) },
   };
   if (!state.event.track || !allTracks().some((t) => t.token === state.event.track)) {
@@ -1131,8 +1322,8 @@ function loadForm(saved) {
     });
   }
 
-  carFilters.piMin = META.pi_min;
-  carFilters.piMax = META.pi_max;
+  carFilters.piMin = Number(META.pi_min.toFixed(1));
+  carFilters.piMax = Number(META.pi_max.toFixed(1));
   if (!carFiltersInitialized) {
     Object.assign(carFilters, categoryFilterDefaults(META.categories, META.cars));
     carFiltersInitialized = true;
@@ -1158,8 +1349,8 @@ async function refreshCarCatalog() {
     savedForm = JSON.stringify(baseline);
   }
   if (!hadMods && META.cars.some((car) => car.is_mod)) carFilters.mods = true;
-  carFilters.piMin = META.pi_min;
-  carFilters.piMax = META.pi_max;
+  carFilters.piMin = Number(META.pi_min.toFixed(1));
+  carFilters.piMax = Number(META.pi_max.toFixed(1));
   persistCarWorkspace();
   renderCars();
   runValidate();
@@ -2140,6 +2331,7 @@ function applyInitialTheme() {
 // --- init -----------------------------------------------------------------------------------
 
 function wireControls() {
+  wireEventTabs();
   const formatControl = byId("session-time-format");
   formatControl.querySelector('[value="sec"]').checked = true;
   formatControl.addEventListener("change", (event) => {

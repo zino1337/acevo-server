@@ -76,22 +76,51 @@
           <h2>Server Info</h2>
           <div id="server-fields" class="field-grid"></div>
         </div>
-        <div class="card" data-mobile-section="advanced">
-          <h2>Advanced</h2>
+        <details class="card launcher-advanced">
+          <summary>Advanced</summary>
           <div id="advanced-fields" class="field-grid"></div>
           <md-outlined-button id="discord-settings">Discord settings</md-outlined-button>
           <div class="cars-meta">Config file: <span id="config-path">—</span></div>
-        </div>
+        </details>
       </section>
 
       <section id="col-event">
         <div class="card" data-mobile-section="event-settings">
           <h2>Event Settings</h2>
-          <div id="event-fields" class="field-grid"></div>
-        </div>
-        <div class="card" data-mobile-section="cars">
-          <h2>Cars</h2>
-          <div id="cars-container"></div>
+          <div role="tablist" aria-label="Event Settings" id="event-tabs">
+            <button type="button" role="tab" id="event-tab-general" aria-controls="event-general" aria-selected="true">
+              General
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="event-tab-assists"
+              aria-controls="event-assists"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Assists
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="event-tab-cars"
+              aria-controls="event-cars"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Cars
+            </button>
+          </div>
+          <div role="tabpanel" id="event-general" aria-labelledby="event-tab-general">
+            <div id="event-fields" class="field-grid"></div>
+          </div>
+          <div role="tabpanel" id="event-assists" aria-labelledby="event-tab-assists" hidden>
+            <div id="assist-fields" class="field-grid"></div>
+          </div>
+          <div role="tabpanel" id="event-cars" aria-labelledby="event-tab-cars" hidden>
+            <div id="cars-container"></div>
+          </div>
         </div>
       </section>
 
