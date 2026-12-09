@@ -36,6 +36,8 @@ The `assist-ignition-off` command demonstrates the inverted ignition mapping in 
 
 On 2026-12-09 the operator-approved Apply captured two additional commands in a separate instance of the running Windows launcher. Copies of the archived Practice and timed standing Race Weekend profiles had only `AutomaticIgnitionValue` set to `RacingSetting_OFF`. Both decoded documents for each command matched the generator, including `manual_ignition = RacingSetting_ON` and every other assist at its default. [Practice command](practice-ignition-off.command.txt) · [Race Weekend command](race-time-standing-ignition-off.command.txt)
 
+Four further Practice profiles set both case variants of the saved restrictor field to the same value for every preset. The official launcher forwarded each raw value to all 110 selected presets. On Fleet, the native game logged 0, 0.1 and 0.2 as supplied and reduced 0.21, 1 and 17.5 to 0.2. The wrapper already preserves the launcher values. [0.1 command](practice-restrictor-0.1.command.txt) · [1 command](practice-restrictor-1.command.txt) · [10 command](practice-restrictor-10.command.txt) · [17.5 command](practice-restrictor-17.5.command.txt)
+
 ## Changelog coverage
 
 | Supplied lines | Upstream changes                                                                                                                               | Project consequence                                                                                                                                                                                                                                  |

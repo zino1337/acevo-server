@@ -99,6 +99,18 @@ class WindowsLauncher010Tests(unittest.TestCase):
             self.assertEqual(server, lp.decode_payload(args[1]))
             self.assertEqual(season, lp.decode_payload(args[3]))
 
+    def test_restrictor_values_round_trip_as_in_the_windows_command(self):
+        for value in ("0.1", "1", "10", "17.5"):
+            with self.subTest(value=value):
+                profile = self.reference("profiles/practice.json")
+                for car in profile["Event"]["Cars"]:
+                    car["restrictor"] = car["Restrictor"] = float(value)
+                self.profile.write_text(json.dumps(profile), encoding="utf-8")
+                args = shlex.split((self.evidence_dir / f"practice-restrictor-{value}.command.txt").read_text())
+                server, season, _ = self.build()
+                self.assertEqual(server, lp.decode_payload(args[1]))
+                self.assertEqual(season, lp.decode_payload(args[3]))
+
     def test_individual_assist_commands_in_capture_order(self):
         keys = {
             "ignition": "automatic_ignition",

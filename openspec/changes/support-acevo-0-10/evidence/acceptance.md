@@ -33,6 +33,8 @@ Between 13:51:33 and 13:52:58 UTC, the six Race Weekend boots also reported manu
 
 Between 13:54:14 and 13:57:57 UTC, the operator booted each Eifel park on 5134. Every run reached UDP listen. The native logs agreed with the requested park index, weather, traffic behavior, quantity and collision flag for all 13 cases. The operator export `volumes/data/launcher-references/acceptance-5134-0.10/runtime-cases.json` contains each timestamp, requested configuration and observed fields. STAGING returned to public Eifel at Adenau for the driver.
 
+At 14:03:38 UTC, a native car-list comparison on 5134 returned the requested restrictors 0, 0.1 and 0.2, and returned 0.2 for inputs 0.21, 1 and 17.5. At 14:03:57 UTC, the public Eifel configuration logged 109 allowed presets. Ferrari Purosangue Standard had ballast 5 and restrictor 0.1, and its Design variant was absent from the native list. The corresponding official Practice commands are in the [evidence index](impact.md).
+
 The driver is using a keyboard on the Linux desktop. The Windows installation of game-client app 3058630 was at build 25170311 before the session. Steam offered public game-client build 27201243. Record connection, vehicle selection and spawn independently of laps, race finishes and in-world activity completions. A server log or dashboard setting alone does not establish those driving outcomes.
 
 ### Native process observations on 2026-12-09
