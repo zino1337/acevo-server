@@ -1,7 +1,5 @@
 # Assetto Corsa EVO Dedicated Server
 
-**Eifel Free Roam (AC EVO 0.10)** — Host up to 24 drivers in the Eifel. Players can join from the multiplayer browser’s **Free Roam** tab.
-
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/zino1337/acevo-server/blob/main/LICENSE)
 [![CI](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml/badge.svg)](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zino1337/acevo-server?cacheSeconds=3600)](https://hub.docker.com/r/zino1337/acevo-server)
@@ -18,7 +16,7 @@ Full README: https://github.com/zino1337/acevo-server
 
 ## Features
 
-- **Eifel Free Roam** with 13 starting parks and configurable traffic density, behavior and collisions
+- **Eifel Free Roam**
 - Web dashboard to configure and control the server, including a live driver overview
 - Live Practice leaderboard with optional Discord track record announcements
 - Mod support
@@ -52,8 +50,6 @@ Put the code into `STEAM_AUTH_CODE` and run `docker compose up -d` again.
 ```bash
 docker compose up -d
 ```
-
-For Eifel, set `EVENT_TYPE=Free_Roam`, `EVENT_TRACK=Eifel_Freeroam` and `FREEROAM_SPAWN=Adenau` in `.env`. Configure traffic, driving assists and the 110 official presets in the dashboard. Drivers with an existing BMW M4 GT3 setup should start from a fresh setup after the 0.10 suspension changes.
 
 ## Volumes
 
