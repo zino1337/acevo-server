@@ -16,6 +16,7 @@ _CAR = re.compile(r"connected \([a-z]+\) on car ([\w.-]+), with new carId ([0-9a
 _ASSIGNED = re.compile(r"Car \[([0-9a-fA-F-]+)\] #(\d+) for driver\b(?: (.+?) \[\d+\]\s*$)?")
 _LAP = re.compile(r"New lap carId ([0-9a-fA-F-]+): (\d+:\d+\.\d+)")
 _DISCONNECT = re.compile(r"Removing disconnected remote_car ([0-9a-fA-F-]+)")
+_DISCONNECT_CAR = re.compile(r"\[RemoteGameMode\]\[([0-9a-fA-F-]+)\] disconnectCar\b")
 _PLAYERS = re.compile(r"Server updated: (\d+) players")
 _LAP_TIME = re.compile(r"^(\d+):(\d+)\.(\d+)$")
 
@@ -82,7 +83,7 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
                 driver["last_lap_ms"] = lap_ms
                 if driver["best_lap_ms"] is None or lap_ms < driver["best_lap_ms"]:
                     driver["best_lap_ms"] = lap_ms
-        elif (hit := _DISCONNECT.search(line)) is not None:
+        elif (hit := _DISCONNECT.search(line) or _DISCONNECT_CAR.search(line)) is not None:
             _drivers.pop(_key(hit.group(1)), None)
             _players = min(_players, len(_drivers))
         elif (hit := _PLAYERS.search(line)) is not None:

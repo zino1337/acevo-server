@@ -87,6 +87,18 @@ class LiveTrackerTests(unittest.TestCase):
         live.consume_line("[server] [info] Removing disconnected remote_car 47efe85b-7c69-e844-6d27-cbdfe96760ab")
         self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
 
+    def test_eifel_disconnect_removes_only_the_assigned_car(self):
+        other = "0123456789abcdef-0123456789abcdef"
+        live.consume_line(f"Car [{CAR_ID}] #0 for driver First Driver [101]")
+        live.consume_line(f"Car [{other}] #17 for driver Second Driver [102]")
+        left = f"[server] [info] [C:5|G:0] [RemoteGameMode][{CAR_ID}] disconnectCar"
+        live.consume_line(left)
+        live.consume_line(left)
+        self.assertEqual(live.snapshot()["players"], 1)
+        self.assertEqual([d["name"] for d in live.snapshot()["drivers"]], ["Second Driver"])
+        live.consume_line(f"[server] [info] [C:8|G:0] [RemoteGameMode][{other}] disconnectCar")
+        self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
     def test_interleaved_connections_keep_driver_data_separate(self):
         other_id = "9999999999999999-aaaaaaaaaaaaaaaa"
         lines = [
