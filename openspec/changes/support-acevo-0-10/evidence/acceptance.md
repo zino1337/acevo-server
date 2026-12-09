@@ -92,6 +92,10 @@ On 2026-12-09, an isolated merge of staging `f369a2c` into main `78a238c` comple
 
 On 2026-12-09 the operator approved publishing wrapper 1.3.0 to main after the one-driver Eifel count passed on Fleet. The operator ended further driving tests for this release. Full Steam updates through the dashboard in both initial states, the client vehicle-exclusion check, the remaining Eifel activities, race finishes and pit stops, and the Practice record through Discord remain open. The merge check against main `78a238c` found no differences between the merged runtime files and the Fleet candidate `2ea6d9e`.
 
+The [main release workflow](https://github.com/zino1337/acevo-server/actions/runs/48338900092) passed on `b12bd05` and published wrapper 1.3.0. Docker Hub served the Free Roam introduction and both `1.3.0` and `latest` resolved to image index `sha256:e3eddc864b68acc54e7a78464a280b106d5cc3df15787d81512a74b45ca99f43`. The previous `1.2.0` tag remained available at `sha256:f49f8b4f870b93513c6fa89402c895d3ec3626706a6202ed997b6f2d5360edd3`. The pre-update Fleet mount backup and configuration are recorded above.
+
+The operator chose public Eifel Free Roam with 24 slots and the Adenau spawn for STAGING after the tests. At 15:44:00 UTC on 2026-12-09 the native server listened on UDP with Free Roam and park index 2 after the temporary Steam Guard code was cleared.
+
 ### Coverage by specification scenario
 
 | Specification                                                     | Scenario                                          | Fleet case |

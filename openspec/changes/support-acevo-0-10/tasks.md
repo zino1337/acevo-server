@@ -49,4 +49,4 @@ The operator designated server 5134 in Fleet Production, ACEVO app 680, configur
 
 ## 7. Release
 
-- [ ] 7.1 Publish wrapper 1.3.0 through the existing main workflow under the [operator’s release decision](evidence/acceptance.md#main-release-check). Preserve the previous image/configuration and compatible game-data restore point.
+- [x] 7.1 Publish wrapper 1.3.0 through the existing main workflow under the [operator’s release decision](evidence/acceptance.md#main-release-check). Preserve the previous image/configuration and compatible game-data restore point.
