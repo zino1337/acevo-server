@@ -1,5 +1,7 @@
 # Assetto Corsa EVO Dedicated Server
 
+**Eifel Free Roam (AC EVO 0.10)** — Host up to 24 drivers in the Eifel. Players can join from the multiplayer browser’s **Free Roam** tab.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/zino1337/acevo-server/blob/main/LICENSE)
 [![CI](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml/badge.svg)](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zino1337/acevo-server?cacheSeconds=3600)](https://hub.docker.com/r/zino1337/acevo-server)
@@ -16,12 +18,13 @@ Full README: https://github.com/zino1337/acevo-server
 
 ## Features
 
+- **Eifel Free Roam** with 13 starting parks and configurable traffic density, behavior and collisions
 - Web dashboard to configure and control the server, including a live driver overview
 - Live Practice leaderboard with optional Discord track record announcements
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
-- Practice, Race Weekend with rolling starts and Eifel Free Roam with 13 starting parks
+- Practice and Race Weekend with standing or rolling starts
 - Linux server via Proton
 - Headless deployment by default - no GPU needed
 - Host user/group mapping for volumes

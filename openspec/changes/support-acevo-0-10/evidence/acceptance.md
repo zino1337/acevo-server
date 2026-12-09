@@ -55,6 +55,8 @@ At 15:07 UTC the saved Eifel form, its priority, named profile inventory, mod co
 
 [Staging CI attempt 3](https://github.com/zino1337/acevo-server/actions/runs/48332797726) published the departure fix from revision `2ea6d9e66d257e0b59c1c837460b47a0b29088ba`. The first two image builds encountered Ubuntu package indexes with mismatched lengths. The code checks passed. The published image index was `sha256:d7f159e7499c11ddfa7ef6792bb23bf42601f5a7957ad3067f295258cf88a79a` and Linux/amd64 manifest was `sha256:695222849c8f722e863a0c2fa5cc7d04b2d837f1d0415aabb3452b3184374b33`. Fleet refreshed binary 1131 and the new game process listened on UDP at 15:21:41 UTC. The dashboard confirmed build 27201407, Eifel at Adenau and zero players and rows before the laptop test. The browser checks passed on this revision for all three event modes and their tabs, keyboard navigation, the 390-pixel viewport, both themes, session time controls and existing navigation. The operator export includes `departure-fix-start.json` and `departure-fix-browser/`.
 
+The same laptop driver joined the corrected build. At 15:33:16 UTC the dedicated process assigned the car. At 15:33:18 UTC the deployed endpoint reported exactly one player and one named driver row. The traffic viewer joined at 15:33:44 UTC. The dashboard displayed the one-driver Restart warning and Cancel preserved the connection. At 15:35:24 UTC the server logged `disconnectCar` and zero remaining connections. At 15:35:26 UTC the endpoint returned zero players and an empty driver list. The process ID stayed the same throughout. The Eifel connected-driver count passed **0 → 1 → 0** after a normal departure on `2ea6d9e`. See the operator exports `departure-fix-laptop-verified.json` and `departure-fix-connected-restart-cancel.json`.
+
 ### Native process observations on 2026-12-09
 
 All 19 runs reached UDP listen without a connected driver.
@@ -86,7 +88,9 @@ All 19 runs reached UDP listen without a connected driver.
 
 ### Main release check
 
-On 2026-12-09, an isolated merge of staging `f369a2c` into main `78a238c` completed without conflicts. Dashboard, server scripts and catalogs matched the tested staging tree. The merged `VERSION` was 1.2.0, already published on main. The release workflow requires an increase when the Docker image changes. Release task 7.1 remains open pending live acceptance, a version increase and operator approval. [Staging CI](https://github.com/zino1337/acevo-server/actions/runs/48322828270)
+On 2026-12-09, an isolated merge of staging `f369a2c` into main `78a238c` completed without conflicts. Dashboard, server scripts and catalogs matched the tested staging tree. The merged `VERSION` was 1.2.0, already published on main. The release workflow requires an increase when the Docker image changes. [Staging CI](https://github.com/zino1337/acevo-server/actions/runs/48322828270)
+
+On 2026-12-09 the operator approved publishing wrapper 1.3.0 to main after the one-driver Eifel count passed on Fleet. The operator ended further driving tests for this release. Full Steam updates through the dashboard in both initial states, the client vehicle-exclusion check, the remaining Eifel activities, race finishes and pit stops, and the Practice record through Discord remain open. The merge check against main `78a238c` found no differences between the merged runtime files and the Fleet candidate `2ea6d9e`.
 
 ### Coverage by specification scenario
 

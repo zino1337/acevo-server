@@ -88,7 +88,7 @@ Updating the game SHALL retain server settings, saved profiles, mod storage and 
 
 ### Requirement: Accept the release candidate on Fleet Staging
 
-Before release, the 0.10 candidate SHALL pass the [live acceptance checklist](../../tasks.md#6-fleet-staging-live-acceptance) on the ACEVO STAGING instance in Fleet Production. Every required live check SHALL be executable by one driver using one game client. Each live result SHALL identify the deployed candidate and game build and include an observation from the component that delivers the behavior.
+The candidate SHALL undergo [live acceptance](../../tasks.md#6-fleet-staging-live-acceptance) on ACEVO STAGING in Fleet Production with one driver and one game client. Each result SHALL identify the revision, game build and observed behavior. For 1.3.0 the operator approved release after the Eifel driver count passed. Outstanding checks remain in the [acceptance record](../../evidence/acceptance.md#main-release-check).
 
 #### Scenario: Exercise the deployed system
 
