@@ -35,6 +35,8 @@ Between 13:54:14 and 13:57:57 UTC, the operator booted each Eifel park on 5134. 
 
 At 14:03:38 UTC, a native car-list comparison on 5134 returned the requested restrictors 0, 0.1 and 0.2, and returned 0.2 for inputs 0.21, 1 and 17.5. At 14:03:57 UTC, the public Eifel configuration logged 109 allowed presets. Ferrari Purosangue Standard had ballast 5 and restrictor 0.1, and its Design variant was absent from the native list. The corresponding official Practice commands are in the [evidence index](impact.md).
 
+At 14:16 UTC the operator opened the hosted dashboard in a visible desktop browser. General, Assists, Cars, Live, Logs, Mods and Profiles opened successfully. A temporary Eifel profile was saved, loaded and deleted with the UI controls. Canceling the restart dialog kept the server running. At 14:20 UTC, with zero drivers, the dashboard Stop and Start buttons produced the expected states. Confirming Restart launched a new native Eifel process that listened on UDP. A comparison of the saved forms before and after the sequence found no differences. The operator export includes `visible-live-dashboard.png`, `visible-live-checks.json` and `server-controls-ui.json`. The connected-driver confirmation still requires a real client.
+
 The driver is using a keyboard on the Linux desktop. The Windows installation of game-client app 3058630 was at build 25170311 before the session. Steam offered public game-client build 27201243. Record connection, vehicle selection and spawn independently of laps, race finishes and in-world activity completions. A server log or dashboard setting alone does not establish those driving outcomes.
 
 ### Native process observations on 2026-12-09
