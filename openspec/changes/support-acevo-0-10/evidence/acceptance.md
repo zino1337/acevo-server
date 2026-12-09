@@ -53,6 +53,8 @@ At 15:06:28 UTC a driver received a car. The corrected endpoint returned one pla
 
 At 15:07 UTC the saved Eifel form, its priority, named profile inventory, mod count and existing public standings matched the pre-deployment snapshots. The leaderboard showed no active Practice layout.
 
+[Staging CI attempt 3](https://github.com/zino1337/acevo-server/actions/runs/48332797726) published the departure fix from revision `2ea6d9e66d257e0b59c1c837460b47a0b29088ba`. The first two image builds encountered Ubuntu package indexes with mismatched lengths. The code checks passed. The published image index was `sha256:d7f159e7499c11ddfa7ef6792bb23bf42601f5a7957ad3067f295258cf88a79a` and Linux/amd64 manifest was `sha256:695222849c8f722e863a0c2fa5cc7d04b2d837f1d0415aabb3452b3184374b33`. Fleet refreshed binary 1131 and the new game process listened on UDP at 15:21:41 UTC. The dashboard confirmed build 27201407, Eifel at Adenau and zero players and rows before the laptop test. The browser checks passed on this revision for all three event modes and their tabs, keyboard navigation, the 390-pixel viewport, both themes, session time controls and existing navigation. The operator export includes `departure-fix-start.json` and `departure-fix-browser/`.
+
 ### Native process observations on 2026-12-09
 
 All 19 runs reached UDP listen without a connected driver.
