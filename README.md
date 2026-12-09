@@ -1,7 +1,5 @@
 # Assetto Corsa EVO Dedicated Server
 
-**Eifel Free Roam (AC EVO 0.10)** — Host up to 24 drivers in the Eifel. Players can join from the multiplayer browser’s **Free Roam** tab.
-
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml/badge.svg)](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zino1337/acevo-server?cacheSeconds=3600)](https://hub.docker.com/r/zino1337/acevo-server)
@@ -19,7 +17,7 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 
 ## Features
 
-- **Eifel Free Roam** with 13 starting parks and configurable traffic density, behavior and collisions
+- **Eifel Free Roam**
 - Web dashboard to configure and control the server, including a live driver overview
 - Leaderboard with optional Discord track record announcements
 - Mod support
@@ -53,36 +51,6 @@ Put the code into `STEAM_AUTH_CODE` and run `docker compose up -d` again.
 ```bash
 docker compose up -d
 ```
-
-## AC EVO 0.10
-
-Select **Configuration → Event Settings → General → Free Roam** to host the Eifel. The session card controls the clock, traffic, collisions and starting park. The Assists tab sets driving aids. The Cars tab selects individual mechanical presets and their ballast and restrictor. The launch catalog contains 110 presets across 77 vehicle models. The restrictor uses the official launcher’s raw value. In the 0.10 server log, inputs of 0.1 and 0.2 retain their values, and higher tested inputs are capped at 0.2.
-
-Drivers can find an advertised Eifel server in the multiplayer browser’s **Free Roam** tab by searching for its server name.
-
-To start Eifel with traffic in Adenau, add these values to `.env` and run `docker compose up -d`.
-
-```dotenv
-EVENT_TYPE=Free_Roam
-EVENT_TRACK=Eifel_Freeroam
-FREEROAM_SPAWN=Adenau
-FREEROAM_TRAFFIC_MODE=Realistic
-FREEROAM_TRAFFIC_QUANTITY=Low
-```
-
-For a timed race with a short rolling start, use these values with the default Compose file.
-
-```dotenv
-EVENT_TYPE=Race_Weekend
-EVENT_TRACK=Brands_Hatch_GP
-RACE_DURATION_TYPE=Time
-RACE_DURATION_MINUTES=25
-RACE_START_MODE=RollingStart_Short
-```
-
-To update an existing installation, open the authenticated dashboard, check for updates and select **Update**. This uses the configured Steam account for dedicated-server app `4564210`. After the update, check the installed build and game state in the dashboard. The catalog reference for 0.10 is public build `27201407`.
-
-Drivers using a pre-0.10 BMW M4 GT3 setup should start from a fresh setup. The suspension changes put old values outside the supported range.
 
 ## Volumes
 
@@ -428,9 +396,10 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 
 ## Tracks
 
-Free Roam uses `Eifel_Freeroam` with 24 slots. Its starting parks in native index order are Touristenfahrten, Welcherath, Adenau, Wirft, Wimbach, Herschbroich, Kottenborn, Barweiler, Bundesstraße, Quiddelbach, Müllenbach, Drees, Honerath. All 35 Race Weekend layouts in build 27201407 support rolling starts.
+Up to 24 drivers can explore the Eifel together on `Eifel_Freeroam`. Join the server from the multiplayer browser’s **Free Roam** tab.
 
 Use these underscore tokens for the environment variable `EVENT_TRACK`.
+All 35 Race Weekend layouts in build 27201407 support rolling starts.
 `SERVER_MAX_PLAYERS` is downscaled to the selected track maximum if it is configured too high.
 
 | Name                                          | Track                         | Layout           | Max Players Practice | Max Players Race Weekend |
