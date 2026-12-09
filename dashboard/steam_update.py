@@ -100,11 +100,16 @@ def install():
         output = result.stdout.lower()
         if b"rate limit exceeded" in output or b"too many login" in output:
             message = "Steam is limiting sign-ins. Wait a while, then select Update again."
+        elif result.returncode == 5 and not os.environ.get("STEAM_PASSWORD"):
+            message = (
+                "Steam could not use the saved login. Set STEAM_PASSWORD, add a fresh STEAM_AUTH_CODE "
+                "if requested, and recreate the container."
+            )
         elif b"invalid login auth code" in output or b"account logon denied" in output or b"two-factor code" in output:
             message = "Steam needs a valid Steam Guard code. Set STEAM_AUTH_CODE and try again."
         else:
             message = {
-                2: "Set the Steam username and password, then try the update again.",
+                2: "Set STEAM_USERNAME to your Steam account name and recreate the container.",
                 5: "Steam could not sign in. Check the configured Steam login and try again.",
                 8: "Check that the configured Steam account owns the dedicated server, then try again.",
             }.get(result.returncode, "The game update failed. Check the server logs and try again.")

@@ -1,4 +1,6 @@
 .codex
+/openspec/
+/tests/fixtures/launcher-0.10-local
 .env
 node_modules/
 .ruff_cache/

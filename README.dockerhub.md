@@ -41,11 +41,7 @@ cd acevo-server
 cp .env.example .env
 ```
 
-Set `STEAM_USERNAME` to your Steam account name (not your email).<br/>
-Set `STEAM_PASSWORD` before first start.<br/>
-
-First login may fail when Steam Guard sends a code.<br/>
-Put the code into `STEAM_AUTH_CODE` and run `docker compose up -d` again.
+Set `STEAM_USERNAME` and `STEAM_PASSWORD` for the first login. Set `STEAM_AUTH_CODE` only if prompted.
 
 ```bash
 docker compose up -d
@@ -53,7 +49,7 @@ docker compose up -d
 
 ## Volumes
 
-The Steam volume keeps SteamCMD login state so Steam Guard is not required on every restart of the server.
+Keep the Steam volume to update without a password.
 
 | Volume / Path                | Description                                                                 |
 | ---------------------------- | --------------------------------------------------------------------------- |
@@ -140,8 +136,8 @@ This section is shortened on Docker Hub. See the full table in the GitHub README
 | Name                                    | Default                        | Description                                        |
 | --------------------------------------- | ------------------------------ | -------------------------------------------------- |
 | `STEAM_USERNAME`                        | empty                          | Steam account name, not email.                     |
-| `STEAM_PASSWORD`                        | empty                          | Steam account password for SteamCMD.               |
-| `STEAM_AUTH_CODE`                       | empty                          | Steam Guard auth code for the next login.          |
+| `STEAM_PASSWORD`                        | empty                          | Set for first login.                               |
+| `STEAM_AUTH_CODE`                       | empty                          | Steam Guard code, if requested.                    |
 | `SERVER_LAUNCHER_JSON`                  | `/data/server_launcher.json`   | Optional official tool config loaded as base.      |
 | `SERVER_NAME`                           | `AC EVO Nordschleife Trackday` | Public server name.                                |
 | `SERVER_TCP_PORT`                       | `9700`                         | TCP listener port. Must match `SERVER_UDP_PORT`.   |

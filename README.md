@@ -42,11 +42,7 @@ cd acevo-server
 cp .env.example .env
 ```
 
-Set `STEAM_USERNAME` to your Steam account name (not your email).<br/>
-Set `STEAM_PASSWORD` before first start.<br/>
-
-First login may fail when Steam Guard sends a code.<br/>
-Put the code into `STEAM_AUTH_CODE` and run `docker compose up -d` again.
+Set `STEAM_USERNAME` and `STEAM_PASSWORD` for the first login. Set `STEAM_AUTH_CODE` only if prompted.
 
 ```bash
 docker compose up -d
@@ -54,7 +50,7 @@ docker compose up -d
 
 ## Volumes
 
-The Steam volume keeps SteamCMD login state so Steam Guard is not required on every restart of the server.
+Keep the Steam volume to update without a password.
 
 | Volume / Path                | Description                                                                 |
 | ---------------------------- | --------------------------------------------------------------------------- |
@@ -173,8 +169,8 @@ Set or adjust in `.env` or in the docker compose file.
 | `SERVER_TUNING_TYPE`                             | `TuningAllowed`                | enum    | Tuning filter: `TuningAllowed` or `TuningDenied`.                                                                                                   |
 | `SERVER_UDP_PORT`                                | `9700`                         | integer | UDP listener port.                                                                                                                                  |
 | `STEAM_VALIDATE`                                 | `false`                        | boolean | Validates Steam files during update.                                                                                                                |
-| `STEAM_AUTH_CODE`                                | empty                          | string  | Optional Steam Guard auth code for the next SteamCMD login.                                                                                         |
-| `STEAM_PASSWORD`                                 | empty                          | string  | Required Steam account password for SteamCMD.                                                                                                       |
+| `STEAM_AUTH_CODE`                                | empty                          | string  | Steam Guard code, if requested.                                                                                                                     |
+| `STEAM_PASSWORD`                                 | empty                          | string  | Set for first login.                                                                                                                                |
 | `STEAM_USERNAME`                                 | empty                          | string  | Required Steam account name, not email.                                                                                                             |
 | `EVENT_BAN_CARS`                                 | empty                          | list    | Comma-separated car names/substrings from [Cars](#cars) to remove, e.g. `Ferrari_SF_25,Ferrari_F2004`.                                              |
 | `EVENT_BAN_CAR_CATEGORY`                         | empty                          | list    | Comma-separated filters from [Car Categories](#car-categories) to remove, e.g. `EV,Race`.                                                           |
