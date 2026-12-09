@@ -68,6 +68,10 @@ All 19 runs reached UDP listen without a connected driver.
 | 13:52:41 | 2 laps         | Off            | RollingStart_Short | ON                     |
 | 13:52:58 | 2 laps         | Off            | RollingStart_Full  | ON                     |
 
+### Main release check
+
+On 2026-12-09, an isolated merge of staging `f369a2c` into main `78a238c` completed without conflicts. Dashboard, server scripts and catalogs matched the tested staging tree. The merged `VERSION` was 1.2.0, already published on main. The release workflow requires an increase when the Docker image changes. Release task 7.1 remains open pending live acceptance, a version increase and operator approval. [Staging CI](https://github.com/zino1337/acevo-server/actions/runs/48322828270)
+
 ### Coverage by specification scenario
 
 | Specification                                                     | Scenario                                          | Fleet case |
