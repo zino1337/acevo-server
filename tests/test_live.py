@@ -58,9 +58,45 @@ class LiveTrackerTests(unittest.TestCase):
         self.assertEqual(driver["name"], "Max Bearman")
         self.assertEqual(driver["car"], "ks_maserati_mc20_gt2")
 
+    def test_eifel_driver_assignment_counts_one_human_with_traffic_and_lobby_connections(self):
+        for line in [
+            "[server] [info] Alive connections: 1",
+            "[network] [info] [ConnectionRequest] Connection with user 76561198000000001 was successful",
+            "[server] [info] assigning pit slot 0 competitor_id 76561198000000001 car_number 17",
+        ]:
+            live.consume_line(line)
+        self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
+        assignment = f"[server] [info] Car [{CAR_ID}] #17 for driver Test Driver [76561198000000001]"
+        for line in [
+            assignment,
+            "[traffic] [info] Viewer 1 joined: spawn boost for 20s",
+            assignment,
+            "[server] [info] Alive connections: 2",
+        ]:
+            live.consume_line(line)
+        snapshot = live.snapshot()
+        self.assertEqual(snapshot["players"], 1)
+        self.assertEqual(len(snapshot["drivers"]), 1)
+        self.assertEqual(snapshot["drivers"][0]["name"], "Test Driver")
+        self.assertEqual(snapshot["drivers"][0]["number"], 17)
+        self.assertNotIn("76561198000000001", str(snapshot))
+
     def test_disconnect_normalizes_dashed_car_id_and_removes_driver(self):
         self.consume_session()
         live.consume_line("[server] [info] Removing disconnected remote_car 47efe85b-7c69-e844-6d27-cbdfe96760ab")
+        self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
+    def test_eifel_disconnect_removes_only_the_assigned_car(self):
+        other = "0123456789abcdef-0123456789abcdef"
+        live.consume_line(f"Car [{CAR_ID}] #0 for driver First Driver [101]")
+        live.consume_line(f"Car [{other}] #17 for driver Second Driver [102]")
+        left = f"[server] [info] [C:5|G:0] [RemoteGameMode][{CAR_ID}] disconnectCar"
+        live.consume_line(left)
+        live.consume_line(left)
+        self.assertEqual(live.snapshot()["players"], 1)
+        self.assertEqual([d["name"] for d in live.snapshot()["drivers"]], ["Second Driver"])
+        live.consume_line(f"[server] [info] [C:8|G:0] [RemoteGameMode][{other}] disconnectCar")
         self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
 
     def test_interleaved_connections_keep_driver_data_separate(self):

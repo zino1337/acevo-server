@@ -1,0 +1,2349 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event Settings · AC EVO 0.10 design review</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fffbfe;
+        --panel: #f8f6f8;
+        --field: #fff;
+        --text: #202025;
+        --muted: #59565e;
+        --line: #c8c3cc;
+        --edge: #aaa5ae;
+        --brand: #6750a4;
+        --tint: #eee8f8;
+        --red: #ba1422;
+        --red-tint: #f8e6e8;
+        --good: #286640;
+      }
+      html.dark {
+        color-scheme: dark;
+        --bg: #1b191e;
+        --panel: #252328;
+        --field: #2c2930;
+        --text: #eae5ea;
+        --muted: #c0bac5;
+        --line: #4e4954;
+        --edge: #716a77;
+        --brand: #d0bcff;
+        --tint: #382e49;
+        --red: #ff939a;
+        --red-tint: #4b2b32;
+        --good: #a1dbab;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 Roboto,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      header,
+      .mainbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--line);
+      }
+      header {
+        background: var(--panel);
+      }
+      h1 {
+        font-size: 20px;
+        letter-spacing: -0.4px;
+        margin: 0;
+      }
+      header .actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-left: auto;
+      }
+      .pill,
+      button.action,
+      .segment button {
+        border: 1px solid var(--edge);
+        background: var(--field);
+        border-radius: 24px;
+        padding: 6px 13px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .pill {
+        font-size: 12px;
+        background: var(--tint);
+        border-color: var(--line);
+      }
+      .pill.status {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        background: var(--field);
+      }
+      .pill.status::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 100%;
+        background: #a82d36;
+      }
+      button.accent {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: var(--bg);
+      }
+      .mainbar {
+        padding-block: 0;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      nav,
+      .tabs,
+      .segment,
+      .checks,
+      .line,
+      .buttons {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      nav button,
+      .tabs button {
+        border: 0;
+        border-bottom: 3px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        padding: 13px 15px;
+      }
+      nav button[aria-current="page"] {
+        color: var(--brand);
+        border-color: var(--brand);
+        font-weight: 600;
+      }
+      .segment {
+        gap: 0;
+        font-size: 12px;
+      }
+      .segment span {
+        margin-right: 8px;
+      }
+      .segment button {
+        border-radius: 0;
+        padding: 4px 10px;
+      }
+      .segment button:first-of-type {
+        border-radius: 18px 0 0 18px;
+      }
+      .segment button:last-of-type {
+        border-radius: 0 18px 18px 0;
+      }
+      .segment button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--brand);
+        font-weight: 600;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(230px, 0.86fr) minmax(390px, 1.3fr) minmax(280px, 1fr);
+        align-items: start;
+        gap: 14px;
+        padding: 16px 20px 34px;
+      }
+      .column {
+        min-width: 0;
+        display: grid;
+        gap: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .launcher {
+        border: 2px solid var(--red);
+        border-radius: 7px;
+      }
+      h2,
+      h3 {
+        font-size: 16px;
+        margin: 0 0 13px;
+        font-weight: 650;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      .tabs {
+        gap: 14px;
+        border-bottom: 1px solid var(--line);
+        margin: 0 0 20px;
+      }
+      .tabs button {
+        font-size: 18px;
+        font-weight: 400;
+        padding: 4px 2px 9px;
+      }
+      .tabs button[aria-selected="true"] {
+        border-color: var(--red);
+        color: var(--text);
+      }
+      .event-card {
+        min-height: 425px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px 12px;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      .field {
+        display: grid;
+        gap: 4px;
+        align-content: start;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 550;
+        min-width: 0;
+      }
+      input:not([type="checkbox"], [type="range"]),
+      select {
+        background: var(--field);
+        border: 1px solid var(--edge);
+        border-radius: 4px;
+        padding: 7px 8px;
+        min-width: 0;
+        width: 100%;
+        color: var(--text);
+        height: 35px;
+        font-size: 14px;
+        font-weight: 400;
+      }
+      .clock-row {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .clock-row input {
+        text-align: center;
+        max-width: 65px;
+      }
+      input:disabled,
+      select:disabled {
+        opacity: 0.55;
+      }
+      input[type="range"] {
+        width: 100%;
+        margin: 7px 0;
+        accent-color: var(--red);
+      }
+      input[type="checkbox"] {
+        accent-color: var(--red);
+        margin: 0;
+      }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--text);
+        font-weight: 400;
+        font-size: 13px;
+      }
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 35px;
+      }
+      .switch input {
+        appearance: none;
+        width: 31px;
+        height: 18px;
+        border: 1px solid var(--edge);
+        border-radius: 20px;
+        background: var(--field);
+        position: relative;
+        cursor: pointer;
+      }
+      .switch input::before {
+        content: "";
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 12px;
+        background: var(--muted);
+      }
+      .switch input:checked {
+        background: var(--red);
+        border-color: var(--red);
+      }
+      .switch input:checked::before {
+        left: 15px;
+        background: var(--field);
+      }
+      .notes,
+      small,
+      output {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+        font-size: 15px;
+      }
+      details[open] summary {
+        margin-bottom: 13px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: minmax(75px, auto) 1fr;
+        gap: 6px 9px;
+        margin: 0;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        margin: 0;
+        word-break: break-word;
+      }
+      .valid {
+        margin: 12px 0 0;
+        color: var(--good);
+        font-size: 13px;
+      }
+      .sessionbox + .sessionbox {
+        border-top: 1px solid var(--line);
+        margin-top: 15px;
+        padding-top: 14px;
+      }
+      #assist-controls .checks {
+        align-items: baseline;
+      }
+      #assist-controls output {
+        font-variant-numeric: tabular-nums;
+      }
+      .carsbar {
+        display: grid;
+        gap: 10px;
+      }
+      .carsbar .buttons button,
+      .smallbtn {
+        background: var(--field);
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .categories {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px 13px;
+      }
+      .categories label {
+        min-width: 53px;
+      }
+      .tablewrap {
+        max-height: 430px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        margin: 10px 0;
+      }
+      table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 5px 4px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--red);
+        color: var(--bg);
+        font-weight: 600;
+        z-index: 1;
+      }
+      td input[type="number"] {
+        height: 24px;
+        min-width: 46px;
+        padding: 2px 3px;
+        font-size: 12px;
+      }
+      td:first-child,
+      td:nth-child(3) {
+        text-align: center;
+      }
+      td:nth-child(2) {
+        min-width: 100px;
+      }
+      #aux {
+        margin: 16px 20px;
+        max-width: 760px;
+      }
+      #notice {
+        position: fixed;
+        bottom: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--text);
+        color: var(--bg);
+        padding: 10px 16px;
+        border-radius: 8px;
+        z-index: 5;
+      }
+      @media (min-width: 1650px) {
+        main {
+          grid-template-columns: 1fr 1.4fr 1.4fr;
+        }
+        .event-card {
+          min-height: 545px;
+        }
+      }
+      @media (max-width: 1030px) {
+        main {
+          grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        }
+        .server-col {
+          grid-column: 1/-1;
+          order: 3;
+          grid-template-columns: 1fr 1fr;
+        }
+        header .actions {
+          margin-left: 0;
+        }
+      }
+      @media (max-width: 720px) {
+        header,
+        .mainbar {
+          padding: 10px 12px;
+        }
+        .mainbar {
+          gap: 4px;
+        }
+        .mainbar nav {
+          gap: 0;
+        }
+        .mainbar nav button {
+          padding: 7px 8px;
+        }
+        .segment {
+          margin: 4px 0;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          padding: 10px 12px;
+          gap: 10px;
+        }
+        .column {
+          width: 100%;
+          gap: 10px;
+        }
+        .event-col {
+          order: 0;
+        }
+        .sessions-col {
+          order: 1;
+        }
+        .server-col {
+          order: 2;
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+        .event-card {
+          min-height: 0;
+        }
+        .card {
+          padding: 12px;
+        }
+        h1 {
+          font-size: 17px;
+        }
+        .grid {
+          gap: 9px;
+        }
+        .tablewrap {
+          max-height: 320px;
+        }
+      }
+      @media (max-width: 395px) {
+        h1 {
+          width: 100%;
+        }
+        .tabs {
+          gap: 10px;
+        }
+        .tabs button {
+          font-size: 16px;
+        }
+        .actions .action {
+          padding: 4px 8px;
+        }
+        .grid {
+          column-gap: 7px;
+        }
+        .segment span {
+          margin-left: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>AC EVO Server Dashboard</h1>
+      <span class="pill status">Stopped</span><button class="pill" id="priority">⇄ Config: Dashboard</button>
+      <div class="actions">
+        <button class="action" disabled>Start</button><button class="action" disabled>Stop</button
+        ><button class="action" disabled>Restart</button><button class="action" disabled>Update</button
+        ><button class="action" id="save" disabled>Save</button
+        ><button class="action accent" id="apply" disabled>Save &amp; Apply</button
+        ><label class="check"><input type="checkbox" id="dark" />Dark mode</label>
+      </div>
+    </header>
+    <div class="mainbar">
+      <nav aria-label="Dashboard sections">
+        <button aria-current="page">Configuration</button><button>Mods</button><button>Live</button><button>Logs</button
+        ><button>Profiles</button>
+      </nav>
+      <div class="segment" id="unit">
+        <span>Session times</span><button aria-pressed="true">sec</button><button aria-pressed="false">min:sec</button>
+      </div>
+    </div>
+    <main id="configuration">
+      <div class="column server-col">
+        <section class="card launcher">
+          <h2>Server Info</h2>
+          <div class="grid" id="server-fields"></div>
+        </section>
+        <details class="card">
+          <summary>Advanced</summary>
+          <div class="grid" id="advanced-fields"></div>
+          <p class="notes">Config file · /data/server_launcher.json</p>
+          <button class="smallbtn" id="discord">Discord settings</button>
+        </details>
+      </div>
+      <div class="column event-col">
+        <section class="card launcher event-card">
+          <h2>Event Settings</h2>
+          <div role="tablist" aria-label="Event Settings" class="tabs">
+            <button id="tab-general" role="tab" aria-selected="true" aria-controls="general">General</button
+            ><button id="tab-assists" role="tab" tabindex="-1" aria-selected="false" aria-controls="assists">
+              Assists</button
+            ><button id="tab-cars" role="tab" tabindex="-1" aria-selected="false" aria-controls="cars">Cars</button>
+          </div>
+          <div role="tabpanel" aria-labelledby="tab-general" id="general">
+            <div class="grid" id="event-fields"></div>
+          </div>
+          <div role="tabpanel" aria-labelledby="tab-assists" id="assists" hidden>
+            <div class="grid" id="assist-controls"></div>
+          </div>
+          <div role="tabpanel" aria-labelledby="tab-cars" id="cars" hidden>
+            <div class="carsbar">
+              <label class="field"
+                >Search cars<input id="search" type="search" placeholder="Filter by name or model"
+              /></label>
+              <div class="grid">
+                <label class="field"
+                  >Minimum PI <output id="pi-low-value"></output
+                  ><input type="range" min="7.3" max="43" step=".1" value="7.3" id="pi-low" /></label
+                ><label class="field"
+                  >Maximum PI <output id="pi-high-value"></output
+                  ><input type="range" min="7.3" max="43" step=".1" value="43" id="pi-high"
+                /></label>
+              </div>
+              <small>Categories · hiding clears selection</small>
+              <div class="categories" id="filters"></div>
+              <div class="buttons">
+                <label class="check"><input id="only" type="checkbox" />Show only selected</label
+                ><button id="official">Select only official cars</button>
+              </div>
+            </div>
+            <div class="tablewrap">
+              <table aria-label="Car selection">
+                <thead>
+                  <tr>
+                    <th><input type="checkbox" id="shown" aria-label="Select all shown" /></th>
+                    <th>Car</th>
+                    <th>Category</th>
+                    <th>PI</th>
+                    <th>Ballast</th>
+                    <th>Restr.</th>
+                  </tr>
+                </thead>
+                <tbody id="carrows"></tbody>
+              </table>
+            </div>
+            <output id="car-count"></output>
+          </div>
+        </section>
+      </div>
+      <div class="column sessions-col">
+        <div class="card launcher" id="sessions"></div>
+        <section class="card">
+          <h2>Preview &amp; Validation</h2>
+          <dl id="preview"></dl>
+          <p class="valid" id="valid">✓ Configuration valid</p>
+        </section>
+      </div>
+    </main>
+    <section class="card" id="aux" hidden>
+      <h2 id="aux-title"></h2>
+      <p id="aux-copy"></p>
+      <button class="smallbtn" id="back">Back to Configuration</button>
+    </section>
+    <div id="notice" role="status" hidden></div>
+    <script id="review-data" type="application/json">
+      {
+        "cars": [
+          [
+            "Abarth 695 Biposto - Standard",
+            "preset_695b_mech_1",
+            "ks_abarth_695_biposto",
+            10.2205915,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Alfa Romeo 75 Turbo Evoluzione - Standard",
+            "preset_75t_mech_1",
+            "ks_alfa_romeo_75_turbo_evo",
+            8.15863609,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Alfa Romeo Giulia Sprint GTA - Standard",
+            "preset_sprintgta_mech_1",
+            "ks_alfa_romeo_giulia_gta_sprint",
+            7.72366285,
+            "Race",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Alfa Romeo Giulia GTAm - Standard",
+            "preset_gtam_mech_1",
+            "ks_alfa_romeo_giulia_gtam",
+            11.5662909,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Alfa Romeo Junior - Elettrica 280 CV Veloce",
+            "preset_mln_mech_1",
+            "ks_alfa_romeo_junior",
+            10.4886189,
+            "Road",
+            "Modern",
+            "EV",
+            []
+          ],
+          [
+            "Alpine A110 S - Aero Package",
+            "preset_a110s_mech_1",
+            "ks_alpine_a110_s",
+            11.9453335,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Alpine A290 Beta - Standard",
+            "preset_a290b_mech_1",
+            "ks_alpine_a290_b",
+            9.68701,
+            "Road",
+            "Modern",
+            "EV",
+            []
+          ],
+          [
+            "Audi R8 LMS GT2 - GT2",
+            "preset_r8gt2_mech_1",
+            "ks_audi_r8_lms_gt2",
+            17.700676,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT2"]
+          ],
+          [
+            "Audi R8 LMS GT3 Evo II - GT3",
+            "preset_r8gt3_mech_1",
+            "ks_audi_r8_lms_gt3_evo_2",
+            19.2236691,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          [
+            "Audi R8 LMS GT4 Evo - GT4",
+            "preset_r8gt4_mech_1",
+            "ks_audi_r8_lms_gt4_evo",
+            14.6165209,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT4"]
+          ],
+          [
+            "Audi R8 V10 performance quattro - Coupe quattro",
+            "preset_r8v10_mech_1",
+            "ks_audi_r8_v10_performance",
+            13.161932,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Audi RS 3 Sportback - Sportback",
+            "preset_rs3_mech_1",
+            "ks_audi_rs_3_sportback",
+            11.3594637,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Audi RS 6 Avant - Standard",
+            "preset_rs6_mech_1",
+            "ks_audi_rs_6_avant",
+            11.4274368,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Audi Sport quattro - Standard",
+            "preset_sq_mech_1",
+            "ks_audi_sport_quattro",
+            10.8239946,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          ["BMW M2 Coupe - Standard", "preset_m2_mech_1", "ks_bmw_m2_coupe", 11.1324282, "Road", "Modern", "ICE", []],
+          [
+            "BMW M2 Coupe - Performance",
+            "preset_m2_mech_2",
+            "ks_bmw_m2_coupe",
+            11.2263279,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "BMW M2 CS Racing - 350",
+            "preset_m2csr_mech_1",
+            "ks_bmw_m2_cs_racing",
+            11.7983818,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "BMW M2 CS Racing - 450",
+            "preset_m2csr_mech_2",
+            "ks_bmw_m2_cs_racing",
+            12.1576262,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "BMW M3 E30 Sport Evo (Evolution III) - Standard",
+            "preset_m3evoiii_mech_1",
+            "ks_bmw_m3_e30_evo_iii",
+            9.43852425,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "BMW M3 E46 CSL - Standard",
+            "preset_e46csl_mech_1",
+            "ks_bmw_m3_e46_csl",
+            10.0852661,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          ["BMW M4 CSL - Standard", "preset_m4csl_mech_1", "ks_bmw_m4_csl", 11.3745651, "Road", "Modern", "ICE", []],
+          [
+            "BMW M4 GT3 Evo - GT3",
+            "preset_m4gt3_mech_1",
+            "ks_bmw_m4_gt3",
+            19.6088581,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          [
+            "BMW M8 Competition - Standard",
+            "preset_m8c_mech_1",
+            "ks_bmw_m8_competition",
+            11.2424889,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Caterham 485 CSR - Road",
+            "ks_caterham_485_csr_mech_1",
+            "ks_caterham_485_csr",
+            10.3009214,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Caterham 485 CSR - Track",
+            "ks_caterham_485_csr_mech_2",
+            "ks_caterham_485_csr",
+            10.3009214,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Caterham 485 CSR - Final Edition",
+            "ks_caterham_485_csr_mech_3",
+            "ks_caterham_485_csr",
+            10.3009214,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Caterham Academy - Academy",
+            "ks_caterham_acmd_mech_1",
+            "ks_caterham_academy",
+            8.22548103,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Chevrolet Camaro ZL1 - Standard",
+            "preset_zl1_mech_1",
+            "ks_chevrolet_camaro_zl1",
+            11.2346125,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Chevrolet Camaro ZL1 - 1LE",
+            "preset_zl1_mech_2",
+            "ks_chevrolet_camaro_zl1",
+            11.2887125,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Dallara EXP - Standard",
+            "preset_dalexp_mech_1",
+            "ks_dallara_exp",
+            22.0273285,
+            "Track",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Dallara Stradale - Coupe",
+            "preset_dalsc_mech_1",
+            "ks_dallara_stradale_coupe",
+            19.0196171,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Dallara Stradale - Spider",
+            "preset_dalsc_mech_2",
+            "ks_dallara_stradale_coupe",
+            19.0196171,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Dallara Stradale - Track",
+            "preset_dalsc_mech_3",
+            "ks_dallara_stradale_coupe",
+            20.7925129,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Datsun 240Z (S30) - Standard",
+            "preset_240z_mech_1",
+            "ks_datsun_240z_fairlady",
+            7.4724946,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Datsun 240Z (S30) - Tuned",
+            "preset_240z_mech_2",
+            "ks_datsun_240z_fairlady",
+            8.18035412,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari 288 GTO - Standard",
+            "preset_288gto_mech_1",
+            "ks_ferrari_288_gto",
+            11.0459,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari 296 GT3 - GT3",
+            "preset_296gt3_mech_1",
+            "ks_ferrari_296_gt3",
+            20.8905945,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          [
+            "Ferrari 296 GTB - Standard",
+            "preset_296gtb_mech_1",
+            "ks_ferrari_296_gtb",
+            14.319129,
+            "Road",
+            "Modern",
+            "Hybrid",
+            []
+          ],
+          [
+            "Ferrari 296 GTB - Assetto Fiorano",
+            "preset_296gtb_mech_2",
+            "ks_ferrari_296_gtb",
+            14.319129,
+            "Road",
+            "Modern",
+            "Hybrid",
+            []
+          ],
+          [
+            "Ferrari 488 Challenge Evo - Ferrari Challenge",
+            "preset_f488ce_mech_1",
+            "ks_ferrari_488_challenge_evo",
+            18.9557648,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Ferrari Daytona SP3 - Standard",
+            "preset_sp3_mech_1",
+            "ks_ferrari_daytona_sp3",
+            15.5046749,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari F2004 - Standard",
+            "preset_f2004_mech_1",
+            "ks_ferrari_f2004",
+            41.3747978,
+            "Race",
+            "Modern",
+            "ICE",
+            ["F1"]
+          ],
+          [
+            "Ferrari F40 LM - Standard",
+            "preset_f40lm_mech_1",
+            "ks_ferrari_f40_lm",
+            18.8915329,
+            "Race",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari Purosangue - Standard",
+            "preset_puro_mech_1",
+            "ks_ferrari_purosangue",
+            11.8692141,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari Purosangue - Design",
+            "preset_puro_mech_2",
+            "ks_ferrari_purosangue",
+            11.8734293,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Ferrari SF-25 - F1 2025",
+            "preset_sf25_mech_1",
+            "ks_ferrari_sf_25",
+            42.9728661,
+            "Race",
+            "Modern",
+            "Hybrid",
+            ["F1"]
+          ],
+          [
+            "Ford Escort RS Cosworth - Standard",
+            "preset_escortrs_mech_1",
+            "ks_ford_escort_rs_cosworth",
+            8.45621872,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Ford Mustang GT3 - GT3",
+            "preset_msggt3_mech_1",
+            "ks_ford_mustang_gt3",
+            18.1996479,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          ["Honda NSX-R 92R - Standard", "preset_nsxr_mech_1", "ks_honda_nsx_r", 10.0230722, "Road", "YT", "ICE", []],
+          [
+            "Honda S2000 AP1 - Standard",
+            "preset_s2000ap1_mech_1",
+            "ks_honda_s2000_ap1",
+            9.25723648,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Hyundai i30 N Hatchback - Performance",
+            "preset_i30n_hb_mech_1",
+            "ks_hyundai_i30_n_hb",
+            9.24588585,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Hyundai i30 N Hatchback - Performance N Limited",
+            "preset_i30n_hb_mech_2",
+            "ks_hyundai_i30_n_hb",
+            9.44781208,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "KTM X-Bow GT2 - GT2",
+            "preset_xbgt2_mech_1",
+            "ks_ktm_x_bow_gt2",
+            18.1067924,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT2"]
+          ],
+          [
+            "KTM X-Bow GT4 - GT4",
+            "preset_xbgt4_mech_1",
+            "ks_ktm_x_bow_gt4",
+            17.9960175,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT4"]
+          ],
+          [
+            "Lamborghini Countach LP5000 QV - LP5000 QV",
+            "preset_cntqv_mech_1",
+            "ks_lamborghini_countach",
+            9.3879261,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Lamborghini Huracán ST EVO2 - Super Trofeo",
+            "preset_stevo2_mech_1",
+            "ks_lamborghini_huracan_st_evo2",
+            17.3133297,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Lamborghini Huracán STO - Road",
+            "preset_sto_mech_1",
+            "ks_lamborghini_huracan_sto",
+            14.5508184,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Lamborghini Huracán STO - Trackday",
+            "preset_sto_mech_2",
+            "ks_lamborghini_huracan_sto",
+            14.5508184,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Lamborghini Temerario - Standard",
+            "preset_tem_mech_1",
+            "ks_lamborghini_temerario",
+            15.0963192,
+            "Road",
+            "Modern",
+            "Hybrid",
+            []
+          ],
+          [
+            "Lamborghini Temerario - Alleggerita",
+            "preset_tem_mech_2",
+            "ks_lamborghini_temerario",
+            15.5750885,
+            "Road",
+            "Modern",
+            "Hybrid",
+            []
+          ],
+          [
+            "Lancia Delta HF integrale Evoluzione II - Standard",
+            "preset_hfevoii_mech_1",
+            "ks_lancia_delta_hf_integrale_evo_ii",
+            9.20494,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Lancia Delta HF integrale Evoluzione II - Evo 3 \"Violet\"",
+            "preset_hfevoii_mech_2",
+            "ks_lancia_delta_hf_integrale_evo_ii",
+            9.28864479,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          ["Lotus Emira - Touring", "preset_emira_mech_1", "ks_lotus_emira", 12.8477573, "Road", "Modern", "ICE", []],
+          ["Lotus Emira - Sports", "preset_emira_mech_2", "ks_lotus_emira", 12.9752846, "Road", "Modern", "ICE", []],
+          [
+            "Lotus Exige V6 Cup - Standard",
+            "preset_exigev6_mech_1",
+            "ks_lotus_exige_v6_cup",
+            12.23773,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Lotus Exige V6 Cup - Lotus Motorsport",
+            "preset_exigev6_mech_2",
+            "ks_lotus_exige_v6_cup",
+            13.3862286,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Maserati GT2 - GT2",
+            "preset_mcgt2_mech_1",
+            "ks_maserati_mc20_gt2",
+            16.5471363,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT2"]
+          ],
+          ["Mazda MX-5 NA - Standard", "preset_mx5na_mech_1", "ks_mazda_mx5_na", 9.31180573, "Road", "YT", "ICE", []],
+          ["Mazda MX-5 NA - RS Limited", "preset_mx5na_mech_2", "ks_mazda_mx5_na", 9.53403664, "Road", "YT", "ICE", []],
+          [
+            "Mazda MX-5 ND Cup - Global Cup ND1",
+            "preset_mx5ndcup_mech_1",
+            "ks_mazda_mx5_nd_cup",
+            10.6551752,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Mazda MX-5 ND Cup - Global Cup ND2",
+            "preset_mx5ndcup_mech_2",
+            "ks_mazda_mx5_nd_cup",
+            10.9520187,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Mazda RX-7 FD Spirit R - Standard",
+            "preset_rx7fd_mech_1",
+            "ks_mazda_rx7_fd",
+            9.78337097,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Mercedes-Benz 190E 2.5-16 Evo II - Standard",
+            "preset_190e_mech_1",
+            "ks_mercedes_190e_evo_ii",
+            9.77329063,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Mercedes-AMG A45 S 4MATIC+ - Aero Pack",
+            "preset_a45s_mech_1",
+            "ks_mercedes_amg_a45_s",
+            10.5992327,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Mercedes-AMG G 63 - Standard",
+            "preset_g63_mech_1",
+            "ks_mercedes_amg_g_63",
+            9.12692261,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Mercedes-AMG GT2 - GT2",
+            "preset_amggt2_mech_1",
+            "ks_mercedes_amg_gt2",
+            16.8664761,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT2"]
+          ],
+          [
+            "Mercedes-AMG GT 63 - Standard",
+            "preset_gt63_mech_1",
+            "ks_mercedes_amg_gt_63",
+            11.447813,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Mercedes-AMG GT 63 - Aerodynamic",
+            "preset_gt63_mech_2",
+            "ks_mercedes_amg_gt_63",
+            11.5338736,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Mini John Cooper S - Standard",
+            "preset_jcs_mech_1",
+            "ks_mini_jcs_1990",
+            9.78386593,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          ["Mini John Cooper S - Tune", "preset_jcs_mech_2", "ks_mini_jcs_1990", 10.978734, "Road", "YT", "ICE", []],
+          [
+            "Morgan Super 3 - Standard",
+            "preset_super3_mech_1",
+            "ks_morgan_super_3",
+            7.3249383,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Morgan Super 3 - Special",
+            "preset_super3_mech_2",
+            "ks_morgan_super_3",
+            7.3249383,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Peugeot 205 T16 - Standard",
+            "preset_t16_mech_1",
+            "ks_peugeot_205_t16",
+            9.99048138,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Porsche 718 Cayman GT4 Clubsport - GT4",
+            "preset_gt4csmr_mech_1",
+            "ks_porsche_718_cayman_gt4_cs_mr",
+            15.4174671,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT4"]
+          ],
+          [
+            "Porsche 718 Cayman GT4 RS - Standard",
+            "preset_718gt4rs_mech_1",
+            "ks_porsche_718_cayman_gt4_rs",
+            12.4002972,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Porsche 718 Cayman GT4 RS - Weissach",
+            "preset_718gt4rs_mech_2",
+            "ks_porsche_718_cayman_gt4_rs",
+            12.4002972,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          ["Porsche 935 - GT2", "preset_935_mech_1", "ks_porsche_935", 16.7833214, "Race", "Modern", "ICE", ["GT2"]],
+          [
+            "Porsche 911 Turbo 3.6 (964) - Standard",
+            "preset_964_mech_1",
+            "ks_porsche_964_turbo_3_6",
+            11.789609,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Porsche 911 Turbo 3.6 (964) - X88",
+            "preset_964_mech_2",
+            "ks_porsche_964_turbo_3_6",
+            11.8475046,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Porsche 911 GT2 RS Clubsport Evo (991II) - GT2",
+            "preset_gt2rscs_mech_1",
+            "ks_porsche_991ii_gt2_rs_clubsport_evo",
+            17.0973988,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT2"]
+          ],
+          [
+            "Porsche 911 GT3 Cup (992) - ABS TC",
+            "preset_992c_mech_1",
+            "ks_porsche_992_gt3_cup",
+            16.0055809,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Porsche 911 GT3 Cup (992) - ABS",
+            "preset_992c_mech_2",
+            "ks_porsche_992_gt3_cup",
+            16.0055809,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Porsche 911 GT3 Cup (992) - No ABS No TC",
+            "preset_992c_mech_3",
+            "ks_porsche_992_gt3_cup",
+            16.0055809,
+            "Race",
+            "Modern",
+            "ICE",
+            ["Cup"]
+          ],
+          [
+            "Porsche 911 GT3 R Rennsport (992) - GT3",
+            "preset_992ren_mech_1",
+            "ks_porsche_992_gt3_r_rennsport",
+            18.5431824,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          [
+            "Porsche 911 GT3 R Rennsport (992) - Unrestricted",
+            "preset_992ren_mech_2",
+            "ks_porsche_992_gt3_r_rennsport",
+            19.0709858,
+            "Race",
+            "Modern",
+            "ICE",
+            ["GT3"]
+          ],
+          [
+            "Porsche 911 GT3 RS (992) - Clubsport",
+            "preset_gt3rs_mech_1",
+            "ks_porsche_992_gt3_rs",
+            16.218914,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Porsche 911 GT3 RS (992) - Weissach",
+            "preset_gt3rs_mech_2",
+            "ks_porsche_992_gt3_rs",
+            16.218914,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Renault 5 GT Turbo - Standard",
+            "preset_r5gt_mech_1",
+            "ks_renault_5_gt_turbo",
+            8.67343235,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Zenki",
+            "preset_ae86_mech_1",
+            "ks_toyota_ae86_sprinter_trueno",
+            8.51341152,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Kouki",
+            "preset_ae86_mech_2",
+            "ks_toyota_ae86_sprinter_trueno",
+            8.51341152,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Kouki Black Limited",
+            "preset_ae86_mech_3",
+            "ks_toyota_ae86_sprinter_trueno",
+            8.51341152,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Sprinter Trueno 1600GT-Apex (AE86) - Anime Tribute",
+            "preset_ae86_mech_4",
+            "ks_toyota_ae86_sprinter_trueno",
+            9.82030678,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          ["Toyota GR86 - Standard", "preset_gr86_mech_1", "ks_toyota_gr86", 9.11496258, "Road", "Modern", "ICE", []],
+          [
+            "Toyota GR86 - Trueno Edition",
+            "preset_gr86_mech_2",
+            "ks_toyota_gr86",
+            9.2073946,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota GR86 - Hakone Edition",
+            "preset_gr86_mech_3",
+            "ks_toyota_gr86",
+            9.2073946,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Supra MKIV - Standard",
+            "preset_supramkiv_mech_1",
+            "ks_toyota_supra_mkiv",
+            10.0428162,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Toyota Supra MKIV - Drift",
+            "preset_supramkiv_mech_2",
+            "ks_toyota_supra_mkiv",
+            12.7955885,
+            "Road",
+            "YT",
+            "ICE",
+            []
+          ],
+          [
+            "Volkswagen Golf GTI Mk1 - Standard",
+            "preset_gtimk1_mech_1",
+            "ks_volkswagen_golf_gti_mk1",
+            7.62999678,
+            "Road",
+            "Vintage",
+            "ICE",
+            []
+          ],
+          [
+            "Volkswagen Golf 8 GTI - Clubsport",
+            "preset_mk8gti_mech_1",
+            "ks_volkswagen_golf_gti_mk8",
+            10.6029663,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ],
+          [
+            "Volkswagen Golf 8 R - Standard",
+            "preset_mk8r_mech_1",
+            "ks_volkswagen_golf_r_mk8",
+            9.7937746,
+            "Road",
+            "Modern",
+            "ICE",
+            []
+          ]
+        ],
+        "tracks": {
+          "Practice": [
+            { "short": "Brands Hatch GP", "label": "Brands Hatch GP [3.92 km] (pit:32)", "cap": 32 },
+            { "short": "Brands Hatch Indy", "label": "Brands Hatch Indy [1.94 km] (pit:32)", "cap": 32 },
+            {
+              "short": "Circuit Of The Americas GP",
+              "label": "Circuit Of The Americas GP [5.51 km] (pit:34)",
+              "cap": 34
+            },
+            {
+              "short": "Circuit Of The Americas National",
+              "label": "Circuit Of The Americas National [3.70 km] (pit:34)",
+              "cap": 34
+            },
+            {
+              "short": "Circuit de Spa Francorchamps GP",
+              "label": "Circuit de Spa Francorchamps GP [7.00 km] (pit:36)",
+              "cap": 36
+            },
+            { "short": "Donington Park GP", "label": "Donington Park GP [4.02 km] (pit:19)", "cap": 19 },
+            { "short": "Donington Park National", "label": "Donington Park National [3.15 km] (pit:19)", "cap": 19 },
+            { "short": "Fuji Speedway GP", "label": "Fuji Speedway GP [4.55 km] (pit:34)", "cap": 34 },
+            { "short": "Fuji Speedway GP Short", "label": "Fuji Speedway GP Short [4.53 km] (pit:34)", "cap": 34 },
+            { "short": "Imola GP", "label": "Imola GP [4.91 km] (pit:29)", "cap": 29 },
+            { "short": "Kyalami GP", "label": "Kyalami GP [4.52 km] (pit:20)", "cap": 20 },
+            { "short": "Laguna Seca GP", "label": "Laguna Seca GP [3.60 km] (pit:24)", "cap": 24 },
+            { "short": "Monza GP", "label": "Monza GP [5.79 km] (pit:30)", "cap": 30 },
+            { "short": "Mount Panorama GP", "label": "Mount Panorama GP [6.21 km] (pit:35)", "cap": 35 },
+            { "short": "Nurburgring 24h", "label": "Nurburgring 24h [25.95 km] (pit:30)", "cap": 30 },
+            { "short": "Nurburgring Gp Strecke", "label": "Nurburgring Gp Strecke [5.15 km] (pit:30)", "cap": 30 },
+            { "short": "Nurburgring Nordschleife", "label": "Nurburgring Nordschleife [20.83 km] (pit:5)", "cap": 5 },
+            { "short": "Nurburgring Sprint", "label": "Nurburgring Sprint [3.63 km] (pit:30)", "cap": 30 },
+            {
+              "short": "Nurburgring Touristenfahrten",
+              "label": "Nurburgring Touristenfahrten [19.30 km] (pit:50)",
+              "cap": 50
+            },
+            {
+              "short": "Oulton Park International",
+              "label": "Oulton Park International [4.33 km] (pit:16)",
+              "cap": 16
+            },
+            { "short": "Oulton Park Fosters", "label": "Oulton Park Fosters [2.66 km] (pit:16)", "cap": 16 },
+            { "short": "Paul Ricard Layout 1A-V2", "label": "Paul Ricard Layout 1A-V2 [5.77 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 1C-V2", "label": "Paul Ricard Layout 1C-V2 [5.84 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 3A", "label": "Paul Ricard Layout 3A [3.79 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 3C", "label": "Paul Ricard Layout 3C [3.84 km] (pit:34)", "cap": 34 },
+            { "short": "Red Bull Ring GP", "label": "Red Bull Ring GP [4.32 km] (pit:28)", "cap": 28 },
+            { "short": "Red Bull Ring National", "label": "Red Bull Ring National [2.34 km] (pit:28)", "cap": 28 },
+            { "short": "Road Atlanta GP", "label": "Road Atlanta GP [4.09 km] (pit:28)", "cap": 28 },
+            {
+              "short": "Sebring International Raceway GP",
+              "label": "Sebring International Raceway GP [5.95 km] (pit:45)",
+              "cap": 45
+            },
+            { "short": "Suzuka GP", "label": "Suzuka GP [5.81 km] (pit:25)", "cap": 25 },
+            { "short": "Suzuka East", "label": "Suzuka East [2.24 km] (pit:25)", "cap": 25 },
+            { "short": "Suzuka West", "label": "Suzuka West [3.47 km] (pit:10)", "cap": 10 },
+            {
+              "short": "Watkins Glen International GP Inner Loop",
+              "label": "Watkins Glen International GP Inner Loop [5.55 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International Short Inner Loop",
+              "label": "Watkins Glen International Short Inner Loop [3.94 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International GP",
+              "label": "Watkins Glen International GP [5.43 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International Short",
+              "label": "Watkins Glen International Short [3.91 km] (pit:40)",
+              "cap": 40
+            }
+          ],
+          "Race Weekend": [
+            { "short": "Brands Hatch GP", "label": "Brands Hatch GP [3.92 km] (pit:32)", "cap": 32 },
+            { "short": "Brands Hatch Indy", "label": "Brands Hatch Indy [1.94 km] (pit:32)", "cap": 32 },
+            {
+              "short": "Circuit Of The Americas GP",
+              "label": "Circuit Of The Americas GP [5.51 km] (pit:34)",
+              "cap": 34
+            },
+            {
+              "short": "Circuit Of The Americas National",
+              "label": "Circuit Of The Americas National [3.70 km] (pit:34)",
+              "cap": 34
+            },
+            {
+              "short": "Circuit de Spa Francorchamps GP",
+              "label": "Circuit de Spa Francorchamps GP [7.00 km] (pit:36)",
+              "cap": 36
+            },
+            { "short": "Donington Park GP", "label": "Donington Park GP [4.02 km] (pit:19)", "cap": 19 },
+            { "short": "Donington Park National", "label": "Donington Park National [3.15 km] (pit:19)", "cap": 19 },
+            { "short": "Fuji Speedway GP", "label": "Fuji Speedway GP [4.55 km] (pit:34)", "cap": 34 },
+            { "short": "Fuji Speedway GP Short", "label": "Fuji Speedway GP Short [4.53 km] (pit:34)", "cap": 34 },
+            { "short": "Imola GP", "label": "Imola GP [4.91 km] (pit:29)", "cap": 29 },
+            { "short": "Kyalami GP", "label": "Kyalami GP [4.52 km] (pit:20)", "cap": 20 },
+            { "short": "Laguna Seca GP", "label": "Laguna Seca GP [3.60 km] (pit:24)", "cap": 24 },
+            { "short": "Monza GP", "label": "Monza GP [5.79 km] (pit:30)", "cap": 30 },
+            { "short": "Mount Panorama GP", "label": "Mount Panorama GP [6.21 km] (pit:35)", "cap": 35 },
+            { "short": "Nurburgring 24h", "label": "Nurburgring 24h [25.95 km] (pit:30)", "cap": 30 },
+            { "short": "Nurburgring Gp Strecke", "label": "Nurburgring Gp Strecke [5.15 km] (pit:30)", "cap": 30 },
+            { "short": "Nurburgring Nordschleife", "label": "Nurburgring Nordschleife [20.83 km] (pit:22)", "cap": 22 },
+            { "short": "Nurburgring Sprint", "label": "Nurburgring Sprint [3.63 km] (pit:30)", "cap": 30 },
+            {
+              "short": "Oulton Park International",
+              "label": "Oulton Park International [4.33 km] (pit:16)",
+              "cap": 16
+            },
+            { "short": "Oulton Park Fosters", "label": "Oulton Park Fosters [2.66 km] (pit:16)", "cap": 16 },
+            { "short": "Paul Ricard Layout 1A-V2", "label": "Paul Ricard Layout 1A-V2 [5.77 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 1C-V2", "label": "Paul Ricard Layout 1C-V2 [5.84 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 3A", "label": "Paul Ricard Layout 3A [3.79 km] (pit:34)", "cap": 34 },
+            { "short": "Paul Ricard Layout 3C", "label": "Paul Ricard Layout 3C [3.84 km] (pit:34)", "cap": 34 },
+            { "short": "Red Bull Ring GP", "label": "Red Bull Ring GP [4.32 km] (pit:28)", "cap": 28 },
+            { "short": "Red Bull Ring National", "label": "Red Bull Ring National [2.34 km] (pit:28)", "cap": 28 },
+            { "short": "Road Atlanta GP", "label": "Road Atlanta GP [4.09 km] (pit:28)", "cap": 28 },
+            {
+              "short": "Sebring International Raceway GP",
+              "label": "Sebring International Raceway GP [5.95 km] (pit:45)",
+              "cap": 45
+            },
+            { "short": "Suzuka GP", "label": "Suzuka GP [5.81 km] (pit:25)", "cap": 25 },
+            { "short": "Suzuka East", "label": "Suzuka East [2.24 km] (pit:25)", "cap": 25 },
+            { "short": "Suzuka West", "label": "Suzuka West [3.47 km] (pit:10)", "cap": 10 },
+            {
+              "short": "Watkins Glen International GP Inner Loop",
+              "label": "Watkins Glen International GP Inner Loop [5.55 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International Short Inner Loop",
+              "label": "Watkins Glen International Short Inner Loop [3.94 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International GP",
+              "label": "Watkins Glen International GP [5.43 km] (pit:40)",
+              "cap": 40
+            },
+            {
+              "short": "Watkins Glen International Short",
+              "label": "Watkins Glen International Short [3.91 km] (pit:40)",
+              "cap": 40
+            }
+          ],
+          "Free Roam": [{ "short": "Eifel Freeroam", "label": "Eifel Freeroam (pit:24)", "cap": 24 }]
+        },
+        "spawns": [
+          "Touristenfahrten [21]",
+          "Welcherath [4]",
+          "Adenau [12]",
+          "Wirft [3]",
+          "Wimbach [3]",
+          "Herschbroich [4]",
+          "Kottenborn [3]",
+          "Barweiler [10]",
+          "Bundesstraße [5]",
+          "Quiddelbach [4]",
+          "Müllenbach [4]",
+          "Drees [4]",
+          "Honerath [5]"
+        ]
+      }
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const data = JSON.parse($("review-data").textContent);
+      const modeNames = ["Practice", "Race Weekend", "Free Roam"];
+      const free = "Free Roam",
+        weekend = "Race Weekend";
+      const choices = ["Off", "On", "Free"];
+      const assists = [
+        "Automatic Ignition",
+        "Automatic Gearbox",
+        "Automatic Pit Limiter",
+        "Automatic Clutch",
+        "Auto Clutch On Start",
+        "Standing Start Assist",
+        "Automatic Throttle Blip",
+        "Automatic Headlights",
+        "Automatic Wipers",
+      ];
+      const cars = data.cars.map(([name, id, model, pi, type, era, engine, cls]) => ({
+        name,
+        id,
+        model,
+        pi,
+        tags: [type, era, engine, ...cls],
+        selected: true,
+        ballast: 0,
+        restrictor: 0,
+      }));
+      const state = {
+        mode: free,
+        grip: "Green",
+        weather: "Clear",
+        behavior: "Static",
+        tracks: {},
+        values: {},
+        unit: "sec",
+      };
+      let baseline, noticeTimer;
+      const fieldState = () =>
+        JSON.stringify([
+          state.mode,
+          state.grip,
+          state.weather,
+          state.behavior,
+          state.tracks,
+          state.values,
+          cars.map((c) => [c.selected, c.ballast, c.restrictor]),
+        ]);
+      function changed() {
+        if (baseline !== undefined) {
+          const same = fieldState() === baseline;
+          $("save").disabled = $("apply").disabled = same;
+        }
+        preview();
+      }
+      function notice(msg) {
+        clearTimeout(noticeTimer);
+        $("notice").textContent = msg;
+        $("notice").hidden = false;
+        noticeTimer = setTimeout(() => ($("notice").hidden = true), 2500);
+      }
+      function el(tag, props = {}) {
+        return Object.assign(document.createElement(tag), props);
+      }
+      function field(parent, label, input, wide = false) {
+        const w = el("label", { className: "field" + (wide ? " wide" : "") });
+        w.append(el("span", { textContent: label }), input);
+        parent.append(w);
+        return input;
+      }
+      function select(parent, label, options, value, fn, wide = false) {
+        const input = el("select");
+        for (const v of options) input.add(new Option(v, v, false, v === value));
+        input.onchange = () => {
+          fn(input.value);
+          changed();
+        };
+        return field(parent, label, input, wide);
+      }
+      function val(key, defaultValue) {
+        return state.values[key] ?? defaultValue;
+      }
+      function textField(parent, label, key, initial, type = "text", wide = false, props = {}) {
+        const input = el("input", { type, value: val(key, initial), ...props });
+        input.oninput = () => {
+          state.values[key] = input.value;
+          changed();
+        };
+        return field(parent, label, input, wide);
+      }
+      function toggle(parent, label, key, initial, after) {
+        const wrap = el("span", { className: "switch" }),
+          input = el("input", { type: "checkbox", checked: val(key, initial) }),
+          caption = el("span", { textContent: input.checked ? "On" : "Off" });
+        wrap.append(input, caption);
+        field(parent, label, wrap);
+        input.onchange = () => {
+          state.values[key] = input.checked;
+          caption.textContent = input.checked ? "On" : "Off";
+          if (after) after();
+          changed();
+        };
+        return input;
+      }
+      function choice(parent, label, key, opts, initial, wide = false, after) {
+        return select(
+          parent,
+          label,
+          opts,
+          val(key, initial),
+          (v) => {
+            state.values[key] = v;
+            if (after) after();
+          },
+          wide,
+        );
+      }
+      function slider(parent, label, key, initial, min, max, suffix = "") {
+        const wrap = el("span"),
+          out = el("output", { textContent: val(key, initial) + suffix }),
+          input = el("input", { type: "range", min, max, value: val(key, initial) });
+        wrap.append(out, input);
+        field(parent, label, wrap);
+        input.oninput = () => {
+          state.values[key] = Number(input.value);
+          out.textContent = input.value + suffix;
+          changed();
+        };
+        return input;
+      }
+      function modeTracks() {
+        return data.tracks[state.mode];
+      }
+      function currentTrack() {
+        return modeTracks().find((t) => t.label === state.tracks[state.mode]) || modeTracks()[0];
+      }
+      function renderGeneral() {
+        const p = $("event-fields");
+        p.replaceChildren();
+        select(p, "Type", modeNames, state.mode, (v) => {
+          state.mode = v;
+          if (v === free && state.weather === "Damp") state.weather = "Clear";
+          renderGeneral();
+          renderSessions();
+        });
+        select(p, "Initial Grip", ["Green", "Fast", "Optimum"], state.grip, (v) => (state.grip = v));
+        select(p, "Weather Behavior", ["Static", "Dynamic"], state.behavior, (v) => (state.behavior = v));
+        const weather = ["Clear", "Scattered Clouds", "Broken Clouds", "Overcast", "Drizzle", "Rain", "Heavy Rain"];
+        const weatherSelect = select(p, "Weather", weather, state.weather, (v) => {
+          state.weather = v;
+          weatherSelect.querySelector("option:disabled")?.remove();
+        });
+        if (state.mode !== free && state.weather === "Damp") {
+          const legacy = new Option("Damp (legacy)", "Damp", false, true);
+          legacy.disabled = true;
+          weatherSelect.add(legacy);
+        }
+        select(
+          p,
+          "Track",
+          modeTracks().map((t) => t.label),
+          currentTrack().label,
+          (v) => {
+            state.tracks[state.mode] = v;
+            renderSessions();
+          },
+          true,
+        );
+      }
+      function renderServer() {
+        const p = $("server-fields");
+        textField(p, "Server Name", "server", "Eifel Free Roam", "text", true);
+        textField(p, "TCP Port", "tcp", 9700, "number");
+        textField(p, "UDP Port", "udp", 9700, "number");
+        textField(p, "HTTP Port", "http", 8080, "number");
+        textField(p, "Max Players", "players", 8, "number", false, { min: 1 });
+        toggle(p, "Cycle sessions", "cycle", true);
+        toggle(p, "Local Server", "local", false);
+        choice(p, "Server Type", "ranking", ["Ranked", "Unranked"], "Ranked");
+        choice(p, "Tuning Type", "tuning", ["Tuning Allowed", "Tuning Denied"], "Tuning Allowed");
+        for (const kind of ["Driver", "Admin", "Spectator"])
+          textField(p, kind + " Password", kind, "", "password", true);
+        for (const name of ["Entry List Path", "Results Path", "Extra parameters"])
+          textField(p, name, name, "", "text", true);
+        const a = $("advanced-fields");
+        for (const name of ["Entry List URL", "Results POST URL"]) textField(a, name, name, "", "text", true);
+      }
+      function renderAssists() {
+        const p = $("assist-controls");
+        p.replaceChildren();
+        assists.forEach((name) => choice(p, name, name, choices, "Free"));
+        const divider = el("div", { className: "wide" });
+        p.append(divider);
+        const stability = el("div"),
+          damage = el("div");
+        p.append(stability, damage);
+        const sc = slider(stability, "Stability Control", "stability", 0, 0, 100, "%");
+        sc.disabled = val("bypass", true);
+        const bypass = el("label", { className: "check" }),
+          input = el("input", { type: "checkbox", checked: val("bypass", true) });
+        bypass.append(input, "Bypass");
+        stability.append(bypass);
+        input.onchange = () => {
+          state.values.bypass = input.checked;
+          sc.disabled = input.checked;
+          changed();
+        };
+        slider(damage, "Damage Rate", "damage", 100, 0, 100, "%");
+      }
+      function duration(parent, label, key, seconds, disabled = false) {
+        const total = Number(val(key, seconds));
+        const fmt = (n) =>
+          state.unit === "sec" ? String(n) : Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+        const input = el("input", { type: "text", value: fmt(total), disabled });
+        field(parent, label + " [" + state.unit + "]", input);
+        input.onchange = () => {
+          const t = input.value.trim();
+          let n;
+          if (state.unit === "sec") n = /^\d+$/.test(t) ? Number(t) : NaN;
+          else {
+            const m = /^(\d+)(?::([0-5]\d))?$/.exec(t);
+            n = m ? Number(m[1]) * 60 + Number(m[2] || 0) : NaN;
+          }
+          if (!Number.isFinite(n)) {
+            input.value = fmt(total);
+            notice("Enter a valid session time.");
+            return;
+          }
+          state.values[key] = n;
+          renderSessions();
+          changed();
+        };
+      }
+      function clockField(parent, group) {
+        const box = el("div", { className: "field" }),
+          caption = el("span", { textContent: "Hour of the day" }),
+          row = el("div", { className: "clock-row" });
+        box.append(caption, row);
+        parent.append(box);
+        const parts = String(val(group + " clock", "16:00")).split(":");
+        const pair = parts.map((v, i) => {
+          const input = el("input", { type: "text", inputMode: "numeric", maxLength: 2, value: v });
+          input.setAttribute("aria-label", group + (i ? " minute" : " hour"));
+          return input;
+        });
+        row.append(pair[0], ":", pair[1]);
+        pair.forEach(
+          (input, i) =>
+            (input.onchange = () => {
+              const text = input.value.trim();
+              if (!/^\d{1,2}$/.test(text) || Number(text) > (i ? 59 : 23)) {
+                input.value = parts[i];
+                notice("Enter a valid 24-hour time.");
+                return;
+              }
+              parts[i] = text.padStart(2, "0");
+              input.value = parts[i];
+              state.values[group + " clock"] = parts.join(":");
+              changed();
+            }),
+        );
+      }
+      function renderSessions() {
+        const p = $("sessions");
+        p.replaceChildren();
+        const groups =
+          state.mode === free
+            ? ["FreeRoam"]
+            : state.mode === weekend
+              ? ["Practice", "Qualify", "Warmup", "Race"]
+              : ["Practice"];
+        for (const group of groups) {
+          const box = el("section", { className: "sessionbox" });
+          box.append(el("h2", { textContent: group }));
+          p.append(box);
+          const g = el("div", { className: "grid" });
+          box.append(g);
+          const isRace = group === "Race",
+            isFree = group === "FreeRoam";
+          if (!isFree) {
+            if (isRace) {
+              choice(g, "Duration Type", "durationType", ["Time", "Laps"], "Time", false, renderSessions);
+              if (val("durationType", "Time") === "Laps") textField(g, "Laps", "laps", 5, "number", false, { min: 1 });
+              else duration(g, "Duration", "Race duration", 300);
+            } else duration(g, "Duration", group + " duration", 300);
+          }
+          clockField(g, group);
+          slider(g, "Time Multiplier", group + " multiplier", 1, 1, 48, "×");
+          if (isFree) {
+            choice(g, "Traffic behaviour", "traffic", ["Standard", "Realistic"], "Standard");
+            choice(g, "Traffic Quantity", "quantity", ["Off", "Low", "Medium", "High"], "Medium");
+            toggle(g, "Enable traffic collisions", "collisions", true);
+            choice(g, "Spawn", "spawn", data.spawns, data.spawns[0], true);
+          } else {
+            duration(g, "Max wait to box", group + " box", 10);
+            duration(g, "Overtime wait next session", group + " overtime", 10);
+          }
+          if (isRace) {
+            choice(
+              g,
+              "Start mode",
+              "start",
+              ["Standing Grid", "RollingStart Short", "RollingStart Full"],
+              "Standing Grid",
+            );
+            const eligible = val("durationType", "Time") === "Time" && Number(val("Race duration", 300)) > 1200;
+            const pit = toggle(g, "Mandatory pitstop", "pit", false, renderSessions);
+            pit.disabled = !eligible;
+            if (!eligible) {
+              pit.checked = false;
+              pit.nextSibling.textContent = "Off";
+            }
+            duration(g, "Min waiting players", "minwait", 10);
+            duration(g, "Max waiting players", "maxwait", 30);
+            const enabled = eligible && val("pit", false);
+            toggle(g, "Refuel", "refuel", true).disabled = !enabled;
+            toggle(g, "Tyre change", "tyres", true).disabled = !enabled;
+            duration(g, "Pit window", "pitwindow", 600, !enabled);
+          }
+        }
+      }
+      function preview() {
+        const p = $("preview");
+        p.replaceChildren();
+        const info = [
+          ["Server", val("server", "Eifel Free Roam")],
+          ["Event", state.mode],
+          ["Track", currentTrack().short],
+          ["Slots", val("players", 8) + " / " + currentTrack().cap],
+          ["Cars", cars.filter((c) => c.selected).length + " selected"],
+        ];
+        if (state.mode === free)
+          info.push(
+            ["Spawn", val("spawn", data.spawns[0])],
+            ["Traffic", val("traffic", "Standard") + " · " + val("quantity", "Medium")],
+          );
+        if (state.mode === weekend) info.push(["Race start", val("start", "Standing Grid")]);
+        for (const [k, v] of info) p.append(el("dt", { textContent: k }), el("dd", { textContent: v }));
+        $("valid").textContent =
+          Number(val("players", 8)) > currentTrack().cap
+            ? "Max players exceeds track capacity."
+            : "✓ Configuration valid";
+      }
+      const tabs = [...document.querySelectorAll("[role=tab]")];
+      function setTab(tab) {
+        for (const b of tabs) {
+          const on = b === tab;
+          b.setAttribute("aria-selected", String(on));
+          b.tabIndex = on ? 0 : -1;
+          $(b.getAttribute("aria-controls")).hidden = !on;
+        }
+      }
+      tabs.forEach((b, i) => {
+        b.onclick = () => setTab(b);
+        b.onkeydown = (e) => {
+          const target = { ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 }[e.key];
+          if (target !== undefined) {
+            e.preventDefault();
+            setTab(tabs[target]);
+            tabs[target].focus();
+          }
+        };
+      });
+      const tags = [
+        "Road",
+        "Race",
+        "Track",
+        "Modern",
+        "Vintage",
+        "YT",
+        "ICE",
+        "EV",
+        "Hybrid",
+        "F1",
+        "GT3",
+        "GT2",
+        "GT4",
+        "Cup",
+      ];
+      const enabledTags = new Set(tags);
+      function searchTerm() {
+        return $("search").value.toLowerCase().trim();
+      }
+      function visible() {
+        const term = searchTerm(),
+          lo = Number($("pi-low").value),
+          hi = Number($("pi-high").value);
+        return cars.filter((c) =>
+          term
+            ? [c.name, c.id, c.model].some((t) => t.toLowerCase().includes(term))
+            : c.tags.every((t) => enabledTags.has(t)) &&
+              Number(c.pi.toFixed(1)) >= lo &&
+              Number(c.pi.toFixed(1)) <= hi &&
+              (!$("only").checked || c.selected),
+        );
+      }
+      function renderCars() {
+        const search = !!searchTerm();
+        for (const id of ["pi-low", "pi-high", "only"]) $(id).disabled = search;
+        for (const cb of $("filters").querySelectorAll("input")) cb.disabled = search;
+        $("pi-low-value").value = Number($("pi-low").value).toFixed(1);
+        $("pi-high-value").value = Number($("pi-high").value).toFixed(1);
+        const list = visible(),
+          body = $("carrows");
+        body.replaceChildren();
+        $("shown").checked = list.length > 0 && list.every((c) => c.selected);
+        $("shown").indeterminate = list.some((c) => c.selected) && !$("shown").checked;
+        for (const c of list) {
+          const row = body.insertRow(),
+            cb = el("input", { type: "checkbox", checked: c.selected });
+          cb.setAttribute("aria-label", "Select " + c.name);
+          cb.onchange = () => {
+            c.selected = cb.checked;
+            renderCars();
+            changed();
+          };
+          row.insertCell().append(cb);
+          const name = row.insertCell();
+          name.textContent = c.name;
+          name.title = c.id;
+          row.insertCell().textContent = c.tags.at(3) || c.tags[0];
+          row.insertCell().textContent = c.pi.toFixed(1);
+          for (const k of ["ballast", "restrictor"]) {
+            const n = el("input", { type: "number", min: "0", step: k === "ballast" ? "1" : "0.1", value: c[k] });
+            n.setAttribute("aria-label", k + " " + c.name);
+            n.oninput = () => {
+              c[k] = Number(n.value);
+              changed();
+            };
+            row.insertCell().append(n);
+          }
+        }
+        $("car-count").value =
+          list.length + " shown · " + cars.filter((c) => c.selected).length + " of " + cars.length + " selected";
+      }
+      for (const t of tags) {
+        const wrap = el("label", { className: "check" }),
+          cb = el("input", { type: "checkbox", checked: true });
+        wrap.append(cb, t);
+        $("filters").append(wrap);
+        cb.onchange = () => {
+          if (cb.checked) enabledTags.add(t);
+          else {
+            enabledTags.delete(t);
+            cars.filter((c) => c.tags.includes(t)).forEach((c) => (c.selected = false));
+          }
+          renderCars();
+          changed();
+        };
+      }
+      $("search").oninput = $("only").onchange = renderCars;
+      for (const id of ["pi-low", "pi-high"])
+        $(id).oninput = () => {
+          const other = id === "pi-low" ? "pi-high" : "pi-low";
+          if (Number($("pi-low").value) > Number($("pi-high").value)) $(other).value = $(id).value;
+          renderCars();
+        };
+      $("shown").onchange = () => {
+        visible().forEach((c) => (c.selected = $("shown").checked));
+        renderCars();
+        changed();
+      };
+      $("official").onclick = () => {
+        cars.forEach((c) => (c.selected = true));
+        enabledTags.clear();
+        tags.forEach((t) => enabledTags.add(t));
+        $("filters")
+          .querySelectorAll("input")
+          .forEach((i) => (i.checked = true));
+        renderCars();
+        changed();
+      };
+      $("dark").onchange = () => document.documentElement.classList.toggle("dark", $("dark").checked);
+      $("priority").onclick = () => {
+        const b = $("priority");
+        b.textContent = b.textContent.includes("Dashboard") ? "⇄ Config: ENV" : "⇄ Config: Dashboard";
+        notice("Configuration source changed in this preview.");
+      };
+      for (const b of $("unit").querySelectorAll("button"))
+        b.onclick = () => {
+          state.unit = b.textContent;
+          $("unit")
+            .querySelectorAll("button")
+            .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          renderSessions();
+        };
+      const messages = {
+        Mods: "No mod packages installed in this sample.",
+        Live: "0 connected drivers.",
+        Logs: "No server process is connected to this preview.",
+        Profiles: "Eifel Free Roam",
+      };
+      function section(name) {
+        const config = name === "Configuration";
+        $("configuration").hidden = !config;
+        $("aux").hidden = config;
+        $("unit").hidden = !config;
+        for (const b of document.querySelectorAll("nav button")) {
+          if (b.textContent === name) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        }
+        $("aux-title").textContent = name;
+        $("aux-copy").textContent = messages[name] || "";
+      }
+      document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => section(b.textContent)));
+      $("back").onclick = () => section("Configuration");
+      $("discord").onclick = () => notice("Discord settings are available in the live dashboard.");
+      for (const id of ["save", "apply"])
+        $(id).onclick = () => {
+          baseline = fieldState();
+          changed();
+          notice("Preview saved in this tab. The server is offline.");
+        };
+      renderServer();
+      renderGeneral();
+      renderAssists();
+      renderCars();
+      renderSessions();
+      baseline = fieldState();
+      changed();
+    </script>
+  </body>
+</html>

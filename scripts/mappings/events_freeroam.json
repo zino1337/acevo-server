@@ -1,0 +1,66 @@
+{
+  "events": [
+    {
+      "track": "Eifel",
+      "layout": "Freeroam",
+      "event_name": "Freeroam",
+      "track_length": 0,
+      "max_pit_slot": 24,
+      "spawns": [
+        {
+          "name": "Touristenfahrten",
+          "max_pit_slot": 21
+        },
+        {
+          "name": "Welcherath",
+          "max_pit_slot": 4
+        },
+        {
+          "name": "Adenau",
+          "max_pit_slot": 12
+        },
+        {
+          "name": "Wirft",
+          "max_pit_slot": 3
+        },
+        {
+          "name": "Wimbach",
+          "max_pit_slot": 3
+        },
+        {
+          "name": "Herschbroich",
+          "max_pit_slot": 4
+        },
+        {
+          "name": "Kottenborn",
+          "max_pit_slot": 3
+        },
+        {
+          "name": "Barweiler",
+          "max_pit_slot": 10
+        },
+        {
+          "name": "Bundesstraße",
+          "max_pit_slot": 5
+        },
+        {
+          "name": "Quiddelbach",
+          "max_pit_slot": 4
+        },
+        {
+          "name": "Müllenbach",
+          "max_pit_slot": 4
+        },
+        {
+          "name": "Drees",
+          "max_pit_slot": 4
+        },
+        {
+          "name": "Honerath",
+          "max_pit_slot": 5
+        }
+      ],
+      "is_rolling_start_allowed": false
+    }
+  ]
+}

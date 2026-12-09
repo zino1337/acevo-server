@@ -5,245 +5,315 @@
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 3916,
-      "max_pit_slot": 32
+      "max_pit_slot": 32,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Brands Hatch",
       "layout": "Indy",
       "event_name": "Indy Race",
       "track_length": 1944,
-      "max_pit_slot": 32
+      "max_pit_slot": 32,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Circuit Of The Americas",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 5515,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Circuit Of The Americas",
       "layout": "National",
       "event_name": "National Race",
       "track_length": 3702,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Circuit de Spa Francorchamps",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 7004,
-      "max_pit_slot": 36
+      "max_pit_slot": 36,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Donington Park",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4020,
-      "max_pit_slot": 19
+      "max_pit_slot": 19,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Donington Park",
       "layout": "National",
       "event_name": "National Race",
       "track_length": 3149,
-      "max_pit_slot": 19
+      "max_pit_slot": 19,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Fuji Speedway",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4549,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Fuji Speedway",
       "layout": "GP Short",
       "event_name": "GP Short Race",
       "track_length": 4526,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Imola",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4909,
-      "max_pit_slot": 29
+      "max_pit_slot": 29,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Kyalami",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4522,
-      "max_pit_slot": 20
+      "max_pit_slot": 20,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Laguna Seca",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 3602,
-      "max_pit_slot": 24
+      "max_pit_slot": 24,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Monza",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 5793,
-      "max_pit_slot": 30
+      "max_pit_slot": 30,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Mount Panorama",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 6213,
-      "max_pit_slot": 35
+      "max_pit_slot": 35,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Nurburgring",
       "layout": "24h",
       "event_name": "24h Race",
       "track_length": 25947,
-      "max_pit_slot": 30
+      "max_pit_slot": 30,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Nurburgring",
       "layout": "Gp Strecke",
       "event_name": "Gp Strecke Race",
       "track_length": 5148,
-      "max_pit_slot": 30
+      "max_pit_slot": 30,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Nurburgring",
       "layout": "Nordschleife",
       "event_name": "Nordschleife Race",
       "track_length": 20832,
-      "max_pit_slot": 22
+      "max_pit_slot": 22,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Nurburgring",
       "layout": "Sprint",
       "event_name": "Sprint Race",
       "track_length": 3629,
-      "max_pit_slot": 30
+      "max_pit_slot": 30,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Oulton Park",
       "layout": "International",
       "event_name": "International Race",
       "track_length": 4333,
-      "max_pit_slot": 16
+      "max_pit_slot": 16,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Oulton Park",
       "layout": "Fosters",
       "event_name": "Fosters Race",
       "track_length": 2662,
-      "max_pit_slot": 16
+      "max_pit_slot": 16,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Paul Ricard",
       "layout": "Layout 1A-V2",
       "event_name": "Layout 1A-V2 Race",
       "track_length": 5770,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Paul Ricard",
       "layout": "Layout 1C-V2",
       "event_name": "Layout 1C-V2 Race",
       "track_length": 5842,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Paul Ricard",
       "layout": "Layout 3A",
       "event_name": "Layout 3A Race",
       "track_length": 3793,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Paul Ricard",
       "layout": "Layout 3C",
       "event_name": "Layout 3C Race",
       "track_length": 3841,
-      "max_pit_slot": 34
+      "max_pit_slot": 34,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Red Bull Ring",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4318,
-      "max_pit_slot": 28
+      "max_pit_slot": 28,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Red Bull Ring",
       "layout": "National",
       "event_name": "National Race",
       "track_length": 2336,
-      "max_pit_slot": 28
+      "max_pit_slot": 28,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Road Atlanta",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 4088,
-      "max_pit_slot": 28
+      "max_pit_slot": 28,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Sebring International Raceway",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 5954,
-      "max_pit_slot": 45
+      "max_pit_slot": 45,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Suzuka",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 5807,
-      "max_pit_slot": 25
+      "max_pit_slot": 25,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Suzuka",
       "layout": "East",
       "event_name": "East Race",
       "track_length": 2243,
-      "max_pit_slot": 25
+      "max_pit_slot": 25,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Suzuka",
       "layout": "West",
       "event_name": "West Race",
       "track_length": 3466,
-      "max_pit_slot": 10
+      "max_pit_slot": 10,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Watkins Glen International",
       "layout": "GP Inner Loop",
       "event_name": "GP Inner Loop Race",
       "track_length": 5552,
-      "max_pit_slot": 40
+      "max_pit_slot": 40,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Watkins Glen International",
       "layout": "Short Inner Loop",
       "event_name": "Short Inner Loop Race",
       "track_length": 3943,
-      "max_pit_slot": 40
+      "max_pit_slot": 40,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Watkins Glen International",
       "layout": "GP",
       "event_name": "GP Race",
       "track_length": 5435,
-      "max_pit_slot": 40
+      "max_pit_slot": 40,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     },
     {
       "track": "Watkins Glen International",
       "layout": "Short",
       "event_name": "Short Race",
       "track_length": 3907,
-      "max_pit_slot": 40
+      "max_pit_slot": 40,
+      "spawns": [],
+      "is_rolling_start_allowed": true
     }
   ]
 }

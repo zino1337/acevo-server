@@ -1,0 +1,281 @@
+Content
+- Ferrari Purosangue
+- Lamborghini Temerario
+- Mercedes-AMG A 45 S
+- Mercedes-AMG G 63
+- Mercedes-AMG GT 63
+- Morgan Super 3
+- Freeroam first area
+
+Gameplay/MP
+New netcar projection:
+  - smoother motion: remote cars are extrapolated using acceleration and heading, not just position and velocity
+  - more accurate collisions: in ACC the collision body could sit about 25 cm ahead of the visible car under braking, and rotated several degrees behind it in corners (up to ~13 in hairpins). with Viet the collision body stays aligned with what you see, at both high and low speed
+  - wheels and effects: better wheel contact on the ground, and estimated wheel loads that drive skid marks, smoke and audio on remote cars
+  - driver assist settings added in server launcher
+  - client connection optimizations
+- fixed ballast admin command wrong response
+- teleporting car back to start on time attack end, fixing road tracking for race players
+- fixed internal leaderboard selection mechanism; simplified and fixed Hotstint storyboard
+- automatic wiper can now use the max stage
+- chase cam with scripting, with group raycast to prevent clipping
+- MP optimizations - weather cache and removed unnecessary updates
+- fix for car stuttering during acceleration in MP
+- "celebrity" SE leaderboards
+- fixed blocked ghost car due to subsequent spawn of the same ID
+- fix for crash when loading custom liveries from a user folder with non-ASCII characters
+- replay fixes and optimizations: weather update, tyre status, marshals
+- MP: now allows cancelling a pending server connection
+- fixed 'Wipers Unavailable' message not implemented for Alpine A290 Beta
+rolling start
+  - added rolling start type, gameplay support in MP
+  - rolling start allowed also in lap-based races: removed the server fallback to standing grid for lap races, server launcher start mode selectable for any duration type
+  - rolling start procedure: full or shortened formation lap, double file formation, green light after a randomized time
+  - rolling start available on daily racing platform and for server admins
+drs rework:
+- now follows real racing regulations: usable only inside the track DRS zones, with session under way and on dry track
+- in races DRS is enabled after the leader completes the first lap, and only when less than 1s behind the car ahead at the detection point
+- added Automatic DRS assist, opens the wing as soon as it is available
+- manual open/close on the dedicated control; closes automatically under braking, on throttle lift and when pit limiter is engaged
+- DRS status feedback: on-screen notifications, HUD, steering wheel and dashboard LEDs, rear wing animation
+
+Freeroam
+- First phase of Freeroam implemented
+- points of interest: Garage, Meeting Point, Gas Station, Hotel, Restaurant, Statue
+- activities: Time Attack (SP/MP), Sprint Race (MP)
+- world map with navigation, teleport, list of players and Sprint Race session features
+- traffic (SP/MP)
+- traffic behavior: traffic cars now have a behavioural state that shows through their lights (and soon through audio too, since the horn request is already sent to the audio side):
+  -warning: if you drive at a traffic car head-on in its lane, it flashes its high beams at you
+  - blocked: if a player blocks the lane, the car flashes its lights and turns on the hazards for as long as the road stays blocked
+  - rage: if a car is stuck behind something for too long, it may lose patience (patience is randomised) and flash its high beams for a few seconds, with a cooldown so it doesn't spam
+  - emergency brake: when a car has to brake much harder than normal, it does an emergency stop
+  - hazard: a car reaching a dead end stops with its hazard lights on
+- optimizations on game thread consumption
+- visual wind optimization for FR (fade out distance and excluded from velocity pass)
+
+Rendering/GFX
+- DLSS moved from NGX to NVIDIA Streamline 2.12
+- AMD FSR Frame Generation via ffx-api 2.2
+- DLSS Frame Generation / Multi Frame Generation (2x/3x/4x where supported)
+- Nvidia Reflex supported (Off/On/On+Boost)
+- in-session DLSS-FG <-> FSR-FG switch; FG suspended in pause
+- DLSS 4.5 support
+- DLSS5 Neural Rendering
+- hero shadows replaced with camera-independent object vehicle shadow
+- screen space shadows: new-sample variants, new temporal pass, half-res denoise UV fix
+- per-category view distance applied in the cull as a cap on authored lodOut, a'la Arma
+- texture streamer hysteresis fix: resident-tier priority bonus and drop grace period
+- destructible and movable instances support
+- EmitterShape_ScreenDepth (spawn from scene depth with slope test) and RainSplashes wrapper for rain splashes
+- added new walk camera with ground + obstacle ray casts, head bob, defaulted to F9
+- shadow acne tweaks
+- extended road visibility in mirrors and terrain in main view with visibility options
+- volumetric fog fixes
+- fix instance culling in camera relative space for spotlights
+- changed direct storage staging buffer; it should now be aligned with direct storage specs, but also chunks huge file sizes so that it doesn't crash while loading huge audio banks
+- changed texture pool sizing strategy and safe margin on lower-end cards
+- set vehicle shadows to always be used in F3 cameras; it should have a dramatic impact on TV cameras, with crisp cars and clear shadows compared to the results
+- tweaked grass generation for FR
+- introduced a residency policy for resources so that we avoid crashes on instantiation and loading (it now defers allocation until there isn't enough space)
+- the combination of residency policy and staging buffer should theoretically stabilize the build in particular on hardware with low VRAM
+- rewrite of motion blur algorithm to save video memory
+- improved windshield damage effect
+- fixed crashy agglomerated buffers
+- fixed dynamic specular GI - now uses correct vehicle probe dimension
+Changed almost entirely the dynamic global illumination solution, it now has more directionality, realistic fidelity and contrast than the previous one. The details are mainly noticeable in indirect lighting situation.
+  - reduced the VRAM cost of GI, from 160MB to 18MB at Spa
+  - SSAO settings for FR distinguished by the track ones
+  - fixed FSR and DLSS on triple and VR
+- rewrite of ambient occlusion and subsurface scattering passes, added sky occlusion
+- Natural-1 PP edits
+- added vehicle shadow quality sliders
+- updated graphics overall presets for the new settings
+- added vegetation, wind and material quality options in video settings
+- fixes to the texture streamer
+- numerous of CPU-side optimization (visibility computation, resource refresh, submission, particles and audio update scheduling)
+Numerous RRAM optimizations:
+  - drop up-front reserves in vegetation scratch and render pass outputs (-8.7 GB)
+  - physics: size instanced quadtrees by instance count, stop retaining collider MeshData (-1.1 GB)
+  - drop redundant scene copies, share traffic vehicle geometry per model (-0.4 GB)
+  - major VRAM optimization with vehicle lights masks and windshield height maps (up to 1GB saved in high-opponent sessions)
+Added Photo Look slider to the view settings, a poor man's version of DLSS5. It gives the image a more photographic look on top of any post-processing preset:
+  - softer contrast and highlight roll-off, with midtones locked to the preset
+  - stronger local exposure between light and shadow
+  - more ""natural"" sky and foliage colors
+  - a clarity pass on the player car (off in cockpit), with its paint left untouched
+  - set to 0 the image is unchanged and at 1 you get the full effect. It's off by default with a practically zero cost
+- fixed a major source of ghosting on DLSS and FSR
+- introducing rain particles 2.0  (use newly added "enhanced" step in video settings for splashes & occlusion)
+- smoke and rain particles now get shaded by spotlights for enhanced immersion in night races
+- added windshield splashes airflow
+- added stable lod technique replacing static lod settings in video options - similar result with way resources
+- added a "Clean" post processing filter which uses a linear tonemap operator. This will be more familiar to the ones used of vintage look
+- mirror reprojection now considers opponent cars to regulate the delta and reduce ghosting, optimized reprojection pass, lower lods of cars in mirrors
+- mirror smoothing added as video option
+- added Mirror Distance setting in view options
+- shadows: fixed triple screen shadow cascades - now built across the screen instead of centre screen only
+- vehicle exterior clear coat direct and base highlight, glass IBL shadow floor
+Revision of clearcoat influence on vehicle shaders, carpaint now reacts to sunlight like the real thing: solid colours get a crisp, glossy highlight instead of a washed glare, while metallic and chrome finishes keep their depth
+  - same clearcoat model applied to rims, brake discs, lights and traffic cars
+  - static rim to no longer cast a shadow when the wheel is spinning
+Display selector update:
+  - display page now allows choosing between borderless, fullscreen and windowed
+  - monitor selector
+- communication goes in both direction from window to settings so it should stay in sync with what the user does
+- fixed Hi-Z occlusion culling wrongly hiding instances behind the cockpit (screen space margin + permissive tolerance on non grass + pyramid lookup matching its generation)
+- add shading to disable punctual lights in mirrors to remove excessive glare
+KSMSAA (replaces Filmic AA)
+  - the filmic presets are gone, just one single on/off - showroom uses a dedicated set of softer parameters
+  - changed resolve filter implementation
+MSAA
+- fixed MSAA sub-sample table (both mono and vr)
+VR
+  - single-pass stereo now implemented on all hardware
+  - quad-view rendering support (Varjo)
+- A2C: covered sample mask is rotated per primitive and pixel in the depth prepass, so overlapping leaves cover different samples (and the sky no longer shows trhought whole canopies like before)
+- TextureSharpness: added a new user selectable texture sharpness filter [-1,1] to offset mip bias of albedo textures
+
+- fix for black particles NaN bug
+- fix for TV camera stutters at tight corners
+- chase camera improvements
+- fix for skidmarks appearing on all surfaces
+- reduce FOV cost in driving cameras
+- reduced mirror and cubemap vegetation cost
+- updated steering wheel position and animations for the Datsun 240Z
+- updated lighting and interior dash illumination for several cars
+
+Physics
+Tyres:
+- reworked transient response and tyre damping (global change affecting all compounds)
+- New scaling logic for all compounds resulting in more reliable behavior across tyre dimensions without manual intervention → this can be read as verification that the model works well
+- Road compounds (now also) got a corrected camber curve, more self-aligning torque (more information in the FFB, bumps less dominant) and a wider temperature window, so they work better cold (apart from HC tyre)
+- Road compounds recalibrated to match manufacturer data
+- HC tyres represent a semi slick that offers more grip, but is also more sensitive after the limit
+- SC tyres have less maximum grip, but are more lenient above the limit
+- Road tyres have even less peak grip, and are even more lenient above the limit
+- Another step below that is the ECO, less grip, more indifferent above the limit
+- Road compounds: Peak slip angles scale better with tyre dimensions, leading to sharp response of low aspect ratio tyres and more sluggish behavior of tyres with bigger aspect ratios (additional differences between compounds)
+As a result tyres are more direct or vague depending on the compound and dimensions. Specification differences between front and rear tyres are reflected more accurately in car behavior. Differential impact is much more perceptible and in line with reality
+- General increase of tyre stiffness preventing extreme tyre flex in high load situations
+- Dynamic tyre radius (from load and speed) reviewed and correct
+- Tyre stiffness now changes with speed
+- Preparations for reworking tyre temperature response (wip)
+- Corrected setup not showing values from lookup tables where desired
+- New tyre relaxation model leading to faster response
+- additional improvements to the new throttle model
+- fixed TC on AWD cars responding to front tyre SA
+- fixed upshift deactivating launch control
+- fixed a CTD scenario during physics engine destruction
+- added collision masks for heightfields and tyre rays, enabling collision filtering for terrains that overlap road meshes in the free roam.
+- modified the tyre model and vehicle body dynamics to provide a smoother off-road free-roam experience. The coarse heightfield mesh can generate harsh inputs that challenge the physics solver, so several changes were introduced to improve stability and drivability. All of the changes listed below are active only when driving off-road:
+- tyres are now 25% softer and feature 4× higher damping on offroad surfaces.
+- maximum tyre penetration depth is limited to the tyre shoulder height.
+- wheel hub bodies now receive additional damping, using twice the damping value defined by the surface setup.
+The surface damping value is also applied to the vehicle body's angular velocity. This significantly improves stability during off-road jumps and landings.
+- increased off-road tyre thermal input generation, while keeping it substantially lower than on asphalt surfaces.
+- fixed BMW M8 e-differential
+- removed cockpit controls for diff in the Porsche Cup
+- fixed downshift times for DCT gearboxes
+- removed invisible brake when clutch is released at 0 speed to improve clutch realism
+- reworked H-shifter clutches to be less likely to stall
+- fixed ERS behaviour with ignition off and some refactoring with ignition/engine states
+Updated ground collision damage handling to distinguish between regular bottoming and significant impacts against inclined terrain:
+- Regular bottoming collisions remain non-damaging as before.
+- Bottoming can now cause damage only when the contact surface exceeds a minimum inclination threshold and the impact severity is high  enough.
+- The impact severity is based on  the relative impact speed and the terrain slope.
+- Non-bottoming ground collisions can now generate damage: rollovers can now damage the car and should trigger audio events.
+This prevents normal high-speed bottoming from causing damage while allowing severe impacts against steep terrain to damage the car.
+The new filtering should not cause damage on track compressions such as Eau Rouge.
+- brake pedal gamma fix on fresh set, fixed EBB relative torque accumulation and out of range EBB level
+- FFB - reverse assist, reduced aligning torque and device clamping when reversing
+- fixed Suzuka 130R pothole (caused by collider mesh bounds)
+- setup converging made significantly faster
+- car setup page no longer hangs on close, pressing close and apply to always respond to the UI
+Car-specific handling updates:
+- Porsche 992 GT3 RS slight drag, aero balance and power tweaks
+- Toyota GR tweaks: softer, more range, more balanced, throttle
+- differential tweaks to Abarth, Giulia GTAm, Alpine A110
+- M4 GT3 setup rework based on the new suspension model - be sure the start over with the setup, your old ones will be out of bounds and incompatible
+- fix for in-car adjustable settings not carrying over from setup to track in the Ferrari SF25
+- updated performance modes in the Alfa GTAm - turbo, dampers, diff now also change per mode
+- Alfa 75 extended steer range to match claimed turning radius
+- Abarth added missing performance mode cleartext
+- added 4 wheel steering to STO and GT3 RS
+- slight amendments to M2 Coupe torque, turbo response
+- M4 CSL better electronics to allow assisted drift, M4 CSL multilink suspension update
+- M2 CS Racing: softer, better dampeners
+- Honda S2000 aero tweaks (less downforce)
+- Mustang and 296 GT3 differential setup
+- Dallara EXP throttle refinement, GR86 torque curve refinement
+- added stronger clutch for MX5 turbo engine
+- GR86 revised performance mode electronics
+- NSX handbrake torque increased
+- Lambo ST Evo II diff and brake adjustment
+- MC20 GT2 fixed BS range showing raw values
+- MX5 Cup aero balance more pointy
+- Audi Quattro hiding power/coast diff from MFD and setup
+- Porsche Cup dedicated slicks with specific load index
+- GTAm aero revision
+- RS 3 increased steering angle at the wheel
+- Golf R slight steering adjustment (faster rack)
+- Lambo STO: steering range, 4 wheel steering adjustments
+- ESC work on R8 Performance quattro, GTAm
+- Cayman GT4, MX5 Cup new default setups
+- 296 GTB and SP3 brake tweaks
+- 964 less bouncy bumpstops
+- M4 CSL dedicated damper curves, stiff, medium and soft for different driving modes, ABS, TC, LC calibration
+- MX5 Cup to allow sequential shifter to have clutch
+- A290B TC improvements
+- GT3 RS new and more detailed damper LUTs
+- GR86, NSX, M3 CSL adapted differentials and setup
+- Caterham CSR widened setup limits for suspension
+- reworked suspension and bespoke damper curves for Cayman GT4 MR
+- Porsche GT2 bespoke damper curves
+
+Audio
+- added ambient zone sounds to Free Roam.
+- fixed issues in the Audio FFB engine: when Audio FFB is enabled, multichannel sources are now downmixed to stereo
+- updated the engine sound editing methodology. The new approach further enhances engine sound feel, enabling extremely realistic reproduction of both the mechanical and gas-dynamic components of engine audio. It improves dynamic range, ultra-high-frequency detail and transient response as RPM varies.
+- improved the Honda S2000 VTEC sound using the new engine sound editing methodology, with better dynamic range, ultra-high-frequency detail and transients. Also improved drivetrain wobble dynamics during quick gear shifts and everyday driving.
+- improved the Lancia Delta Integrale 16v engine sound. The new methodology enhances the gas-dynamic character of the exhaust, bringing out the pipe resonance and the distinctive timbre of the unequal-length headers. Also improved drivetrain wobble dynamics.
+- Morgan Super 3 engine sound with new methodology, enhancing engine sound feel, emphasising the characteristic bass resonance of its 3-cylinder engine.
+- fixed speed of sound simulation: engines heard from outside the car now have the correct distance-based delay.
+- added sound reflections, enhancing the overall experience with trackside cameras.
+- car horns are now affected by reverb zones.
+- added new impact and damage sounds.
+- debris from opponents' cars hitting the player's car is now audible.
+- adjusted bodywork volume on big bumps.
+- overall ambient volume tuning.
+
+SDK
+- updated SDK editor with new, more versatile and user-friendly interface
+
+AI
+- The code and concepts have been replaced. Their lines, accuracy, tactical decisions and awareness are improved and kept in balance with pace and commitment.
+- "Safe" and "Balanced" opponent behaviours: In "Safe", the AI will be more careful towards the player's car, evade and back up more willingly. "Balanced" is more of a compromise between the player car's safety and being a challenge.
+- AI cars are capable of acting much more situation aware; for 0.10 they are deliberately restricted to drive all out in every session and situation to avoid confusion and be a reliable interaction. Their pace is restricted as well.
+- Every driver is a persistent, unique character with around 12 properties that define his pace, strengths and weaknesses. The strength sliders in the AI configuration menus don't scale their pace, but instead select which drivers are assigned to the grid.
+- Improved adaption of track and car conditions like tyre wear, blister, damage, wetness, aero. Exception: the AI can't "see" rubber: it always assumes a green track and will drive below potential on optimum tracks.
+- CPU improvements on the physics thread.
+
+UI
+- fixes to UI responsiveness and lagginess, should now be snappier in general
+- new nameplate design in gameplay
+- added external media player to MFD
+- added rolling start widget
+- added server list response drain and ping bursts to improve responsiveness of the MP lobby page
+- now keeping last used cockpit electronics and perf mode between MP sessions
+- show penalty time for jump start and car reset notifications
+- updated differential settings in the setup page
+- UI vehicle setup suspension section update
+- ERS UI output now takes into account front wheels too
+- MFD car - default to instrumentation panel for cars with no electronics
+- HUD elements hover stutter mitigation
+- fixed HUD radar incorrectly activating with cars displayed as nearby at the bridge/underpass at Suzuka
+- fix for mirrors not updated from onboard cameras (F6) in single mode
+- updated video settings page
+- virtual mirror is now hidden when the session is paused
+- virtual mirrors are now always hidden in replay
+- added missing UI tooltips and localization
+- minor visual polish on the car selection and SP hub pages

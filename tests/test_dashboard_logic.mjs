@@ -234,6 +234,8 @@ test("cars stay alphabetic by readable display name", () => {
 test("PI filters never hide mods with unknown performance", () => {
   assert.equal(matchesPiFilter({ is_mod: true, pi: null }, 20, 30), true);
   assert.equal(matchesPiFilter({ is_mod: false, pi: 25 }, 20, 30), true);
+  assert.equal(matchesPiFilter({ is_mod: false, pi: 7.3249383 }, 7.3, 7.3), true);
+  assert.equal(matchesPiFilter({ is_mod: false, pi: 42.9728661 }, 43, 43), true);
   assert.equal(matchesPiFilter({ is_mod: false, pi: 40 }, 20, 30), false);
 });
 

@@ -105,7 +105,7 @@ def _pit_by_token() -> dict[str, int]:
 def _default_track_token(cfg: dict, event: dict) -> str:
     tracks = metadata.build_metadata()["tracks"]
     event_type = _as_str(event.get("type")) or cfg["event_defaults"]["type"]
-    key = "race_weekend" if _is_race(event_type) else "practice"
+    key = lp.EVENT_CATALOGS.get(event_type, "race_weekend" if _is_race(event_type) else "practice")
     track_list = tracks.get(key) or tracks.get("practice") or []
     return track_list[0]["token"] if track_list else _FALLBACK_TRACK
 
@@ -137,8 +137,11 @@ def _session_block(
         "MaxWaitingForPlayers": _as_int(session.get("max_waiting_for_players"), 30),
         "MandatoryPitStopRefuel": _as_bool(session.get("mandatory_pitstop_refuel"), True),
         "MandatoryPitStopTyreChange": _as_bool(session.get("mandatory_pitstop_tyre_change"), True),
-        "EnableTraffic": True,
-        "SelectedSpawnValue": None,
+        "SelectedStartModeValue": session.get("start_mode", "Standing_Grid"),
+        "SelectedTrafficModeValue": session.get("traffic_mode", "FreeRoamTrafficMode_Standard"),
+        "SelectedTrafficQuantityValue": session.get("traffic_quantity", "FreeRoamTrafficQuantity_Medium"),
+        "EnableTrafficCollisions": _as_bool(session.get("enable_traffic_collisions"), True),
+        "SelectedSpawnValue": session.get("spawn") or "Touristenfahrten",
     }
     if persist_mandatory_enabled:
         block["MandatoryPitStopEnabled"] = _as_bool(session.get("mandatory_pitstop_enabled"), False)
@@ -245,6 +248,8 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
         "TcpPort": _as_int(server.get("tcp_port"), int(cfg["server_defaults"]["tcp_port"])),
         "UdpPort": _as_int(server.get("udp_port"), int(cfg["server_defaults"]["udp_port"])),
         "HttpPort": _as_int(server.get("http_port"), int(cfg["server_defaults"]["http_port"])),
+        "IsLocalServer": _as_bool(server.get("local"), False),
+        "ExtraParameters": _as_str(server.get("extra_parameters")),
         "IsCycleEnabled": _as_bool(server.get("cycle_enabled"), bool(cfg["server_defaults"]["cycle_enabled"])),
         "DriverPassword": _as_str(server.get("driver_password")),
         "SpectatorPassword": _as_str(server.get("spectator_password")),
@@ -264,6 +269,8 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
         ),
         "SelectedInitialGripValue": _as_str(event.get("initial_grip")) or cfg["event_defaults"]["initial_grip"],
         "SelectedTrackValue": track_token,
+        **{native: event.get(key, "RacingSetting_FREE") for key, (native, _) in lp.ASSISTS.items()},
+        **{native: event.get(key, default) for key, (native, default) in lp.ASSIST_PREFERENCES.items()},
         "Cars": _cars_block(cfg, form.get("cars", [])),
         "ShowOnlySelected": _as_bool(event.get("show_only_selected"), False),
         "ShowOnlyOfficial": False,
@@ -274,7 +281,7 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
         "PracticeSession": _session_block(
             "Practice",
             sessions.get("practice", {}),
-            True,
+            event_type != lp.FREE_ROAM,
             duration_type=0,
             length=_as_int((sessions.get("practice") or {}).get("length_sec"), 300),
         ),
@@ -295,8 +302,8 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
         "RaceSession": _race_block(sessions.get("race", {}) or {}, race),
         "FreeroamSession": _session_block(
             "FreeRoam",
-            {},
-            False,
+            sessions.get("freeroam", {}),
+            event_type == lp.FREE_ROAM,
             duration_type=0,
             length=300,
         ),
@@ -323,8 +330,17 @@ def _session_form(session: dict) -> dict:
     }
 
 
+def freeroam_session_form(session: dict) -> dict:
+    form = dict(lp.FREEROAM_DEFAULTS)
+    for native, suffix in lp.FREE_FIELDS.items():
+        if session.get(native) is not None:
+            form[suffix.lower()] = session[native]
+    return form
+
+
 def _race_session_form(session: dict) -> dict:
     form = _session_form(session)
+    form["start_mode"] = session.get("SelectedStartModeValue", "Standing_Grid")
     if "forceTimeDuration" in session:
         laps_mode = not _as_bool(_get(session, "forceTimeDuration", default=True), default=True)
     else:
@@ -360,9 +376,14 @@ def _race_session_form(session: dict) -> dict:
 
 def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
     cfg = cfg or lp.load_config()
-    server = doc.get("Server", {}) if isinstance(doc, dict) else {}
-    event = doc.get("Event", {}) if isinstance(doc, dict) else {}
-    sessions = doc.get("Sessions", {}) if isinstance(doc, dict) else {}
+
+    def section(source, key):
+        value = source.get(key)
+        return value if isinstance(value, dict) else {}
+
+    server = section(doc, "Server")
+    event = section(doc, "Event")
+    sessions = section(doc, "Sessions")
     known = {car["internal_name"] for car in cfg["cars_data"]}
 
     server_form = {
@@ -376,6 +397,8 @@ def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
         or cfg["server_defaults"]["server_type"],
         "tuning_type": _as_str(_get(server, "SelectedTuningTypeValue", "tuning_type"))
         or cfg["server_defaults"]["tuning_type"],
+        "local": _as_bool(server.get("IsLocalServer"), False),
+        "extra_parameters": _as_str(server.get("ExtraParameters")),
         "cycle_enabled": _as_bool(_get(server, "IsCycleEnabled", "cycle_enabled", default=True), default=True),
         "driver_password": _as_str(_get(server, "DriverPassword", "driver_password")),
         "spectator_password": _as_str(_get(server, "SpectatorPassword", "spectator_password")),
@@ -396,6 +419,8 @@ def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
         "initial_grip": _as_str(_get(event, "SelectedInitialGripValue", "initial_grip"))
         or cfg["event_defaults"]["initial_grip"],
         "track": _as_str(_get(event, "SelectedTrackValue", "track")),
+        **{key: event.get(native, "RacingSetting_FREE") for key, (native, _) in lp.ASSISTS.items()},
+        **{key: event.get(native, default) for key, (native, default) in lp.ASSIST_PREFERENCES.items()},
         "show_only_selected": _as_bool(_get(event, "ShowOnlySelected", "show_only_selected", default=False)),
     }
 
@@ -419,10 +444,11 @@ def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
         )
 
     sessions_form = {
-        "practice": _session_form(sessions.get("PracticeSession", {}) or {}),
-        "qualify": _session_form(sessions.get("QualifyingSession", {}) or {}),
-        "warmup": _session_form(sessions.get("WarmupSession", {}) or {}),
-        "race": _race_session_form(sessions.get("RaceSession", {}) or {}),
+        "freeroam": freeroam_session_form(section(sessions, "FreeroamSession")),
+        "practice": _session_form(section(sessions, "PracticeSession")),
+        "qualify": _session_form(section(sessions, "QualifyingSession")),
+        "warmup": _session_form(section(sessions, "WarmupSession")),
+        "race": _race_session_form(section(sessions, "RaceSession")),
     }
 
     return {"server": server_form, "event": event_form, "cars": cars_form, "sessions": sessions_form}
@@ -494,6 +520,7 @@ def _runtime_race_session_form(game: dict, defaults: dict) -> dict:
         game.get("requires_tyre_change"),
         _as_bool(defaults.get("mandatory_pitstop_tyre_change"), True),
     )
+    form["start_mode"] = game.get("race_start_mode", "Standing_Grid")
     return form
 
 
@@ -574,7 +601,28 @@ def runtime_documents_to_form(server_doc: dict, season_doc: dict, cfg: dict | No
         "track": _runtime_track_token(season_doc, cfg),
         "show_only_selected": False,
     }
+    assists = season_doc.get("asssist_preset") or {}
+    for key, (_, wire) in lp.ASSISTS.items():
+        value = assists.get(wire, "RacingSetting_FREE")
+        event_form[key] = lp.ignition_setting(value) if wire == "manual_ignition" else value
+    event_form.update(
+        stability_control_bypass=assists.get("stability_control_max", 1) != assists.get("stability_control_min", 0),
+        stability_control=round(100 * assists.get("stability_control", 0)),
+        damage_rate=round(100 * (1 + assists.get("damage_rate", 0))),
+        damage_rate_bypass=True,
+    )
+    free = dict(lp.FREEROAM_DEFAULTS)
+    if season_doc.get("game_type") == lp.FREE_ROAM:
+        free.update({k: v for k, v in game.get("freeroam_time_of_day", {}).items() if k in free})
+        for key in ("traffic_mode", "traffic_quantity", "enable_traffic_collisions"):
+            free[key] = game.get("freeroam_" + key, free[key])
+        track = cfg["tracks_by_event"][lp.FREE_ROAM].get(lp.normalize_label(track_token), {})
+        parks = track.get("spawns", [])
+        index = _as_int(game.get("freeroam_spawn_park"), 0)
+        if 0 <= index < len(parks):
+            free["spawn"] = parks[index]["name"]
     sessions_form = {
+        "freeroam": free,
         "practice": _runtime_session_form(game, "practice", _session_defaults(cfg, "PRACTICE")),
         "qualify": _runtime_session_form(game, "qualify", _session_defaults(cfg, "QUALIFY")),
         "warmup": _runtime_session_form(game, "warmup", _session_defaults(cfg, "WARMUP")),
@@ -597,8 +645,22 @@ def effective_runtime_form(
     runtime_env = {str(key): str(value) for key, value in (os.environ if env is None else env).items()}
     if config_path is not None and "SERVER_LAUNCHER_JSON" not in runtime_env:
         runtime_env["SERVER_LAUNCHER_JSON"] = str(config_path)
-    server_doc, season_doc, _warnings, _report = lp.build_documents_with_report(runtime_env)
-    return runtime_documents_to_form(server_doc, season_doc, cfg)
+    options = {}
+    server_doc, season_doc, _warnings, report = lp.build_documents_with_report(runtime_env, launch_options=options)
+    form = runtime_documents_to_form(server_doc, season_doc, cfg)
+    form["server"].update(local=options["local"], extra_parameters=options["extra_parameters"])
+    resolved = _resolved_by_key(report)
+    for key in lp.ASSIST_PREFERENCES:
+        form["event"][key] = resolved["EVENT_ASSIST_" + key.upper()]["value"]
+    saved_path = runtime_env.get("SERVER_LAUNCHER_JSON", lp.DEFAULT_SERVER_LAUNCHER_JSON)
+    saved = load_saved(saved_path, cfg)
+    if saved:
+        mode = season_doc["game_type"]
+        for name, session in saved["sessions"].items():
+            active = name.upper() in lp.ACTIVE_SESSIONS[mode] or (name == "freeroam" and mode == lp.FREE_ROAM)
+            if not active:
+                form["sessions"][name] = session
+    return form
 
 
 # --- validation + persistence ---------------------------------------------------------------
@@ -621,7 +683,7 @@ def dashboard_managed_env_keys(cfg: dict | None = None) -> tuple[str, ...]:
 
 def _saved_document_available(path: str | os.PathLike) -> bool:
     try:
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return False
     return isinstance(doc, dict)
@@ -629,7 +691,7 @@ def _saved_document_available(path: str | os.PathLike) -> bool:
 
 def _mandatory_pitstop_extension_warning(path: str | os.PathLike) -> str:
     try:
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return ""
     event = doc.get("Event", {}) if isinstance(doc, dict) else {}
@@ -649,7 +711,7 @@ def _mandatory_pitstop_extension_warning(path: str | os.PathLike) -> str:
     if laps_mode or length <= lp.MANDATORY_PITSTOP_MIN_RACE_SECONDS:
         return ""
     return (
-        "This official AC EVO 0.9 launcher file does not store the Mandatory Pitstop main switch. "
+        "This official AC EVO launcher file does not store the Mandatory Pitstop main switch. "
         "It was imported as Off; enable it explicitly in the Dashboard if required."
     )
 
@@ -788,7 +850,9 @@ def _env_conflicts(doc: dict, env: dict | None, cfg: dict) -> list[str]:
             continue
         if current_entry.get("source") != "env":
             continue
-        if key in _PASSWORD_FIELDS:
+        if key == "SERVER_EXTRA_PARAMETERS":
+            differs = str(runtime_env[key]).strip() != _as_str(doc["Server"].get("ExtraParameters")).strip()
+        elif key in _PASSWORD_FIELDS:
             field = _PASSWORD_FIELDS[key]
             differs = current_server.get(field) != desired_server.get(field)
         else:
@@ -867,7 +931,7 @@ def load_saved(path: str | os.PathLike, cfg: dict | None = None) -> dict | None:
     if not target.exists():
         return None
     try:
-        doc = json.loads(target.read_text(encoding="utf-8"))
+        doc = json.loads(target.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     if not isinstance(doc, dict):
@@ -901,7 +965,7 @@ def list_profiles(config_path: str | os.PathLike) -> list[dict]:
     profiles: list[dict] = []
     for path in sorted(directory.glob("*.json")):
         try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
         server = doc.get("Server", {}) if isinstance(doc, dict) else {}

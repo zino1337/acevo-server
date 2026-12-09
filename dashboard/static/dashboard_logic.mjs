@@ -115,7 +115,8 @@ export function carPerformanceLabel(car, categories = {}) {
 }
 
 export function matchesPiFilter(car, minimum, maximum) {
-  return car.is_mod || (car.pi >= minimum - 1e-6 && car.pi <= maximum + 1e-6);
+  const displayed = Number(Number(car.pi).toFixed(1));
+  return car.is_mod || (displayed >= minimum && displayed <= maximum);
 }
 
 export function setVisibleCarSelection(cars, states, selected) {

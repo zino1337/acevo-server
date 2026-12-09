@@ -13,9 +13,10 @@ import threading
 
 _CONNECT = re.compile(r"connecting gamecar ([0-9a-fA-F-]+) \(([^|]+?) \| \d+\)")
 _CAR = re.compile(r"connected \([a-z]+\) on car ([\w.-]+), with new carId ([0-9a-fA-F-]+)")
-_NUMBER = re.compile(r"Car \[([0-9a-fA-F-]+)\] #(\d+) for driver")
+_ASSIGNED = re.compile(r"Car \[([0-9a-fA-F-]+)\] #(\d+) for driver\b(?: (.+?) \[\d+\]\s*$)?")
 _LAP = re.compile(r"New lap carId ([0-9a-fA-F-]+): (\d+:\d+\.\d+)")
 _DISCONNECT = re.compile(r"Removing disconnected remote_car ([0-9a-fA-F-]+)")
+_DISCONNECT_CAR = re.compile(r"\[RemoteGameMode\]\[([0-9a-fA-F-]+)\] disconnectCar\b")
 _PLAYERS = re.compile(r"Server updated: (\d+) players")
 _LAP_TIME = re.compile(r"^(\d+):(\d+)\.(\d+)$")
 
@@ -68,8 +69,12 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
             _players = max(_players, sum(bool(driver["name"]) for driver in _drivers.values()))
         elif (hit := _CAR.search(line)) is not None:
             _entry(hit.group(2))["car"] = hit.group(1)
-        elif (hit := _NUMBER.search(line)) is not None:
-            _entry(hit.group(1))["number"] = int(hit.group(2))
+        elif (hit := _ASSIGNED.search(line)) is not None:
+            driver = _entry(hit.group(1))
+            driver["number"] = int(hit.group(2))
+            if hit.group(3) and not driver["name"]:
+                driver["name"] = hit.group(3).strip()
+                _players = max(_players, sum(bool(d["name"]) for d in _drivers.values()))
         elif (hit := _LAP.search(line)) is not None:
             lap_ms = lap_to_ms(hit.group(2))
             if lap_ms is not None:
@@ -78,7 +83,7 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
                 driver["last_lap_ms"] = lap_ms
                 if driver["best_lap_ms"] is None or lap_ms < driver["best_lap_ms"]:
                     driver["best_lap_ms"] = lap_ms
-        elif (hit := _DISCONNECT.search(line)) is not None:
+        elif (hit := _DISCONNECT.search(line) or _DISCONNECT_CAR.search(line)) is not None:
             _drivers.pop(_key(hit.group(1)), None)
             _players = min(_players, len(_drivers))
         elif (hit := _PLAYERS.search(line)) is not None:

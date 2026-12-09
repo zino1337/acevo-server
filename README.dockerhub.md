@@ -1,5 +1,7 @@
 # Assetto Corsa EVO Dedicated Server
 
+**Eifel Free Roam (AC EVO 0.10)** — Host up to 24 drivers in the Eifel. Players can join from the multiplayer browser’s **Free Roam** tab.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/zino1337/acevo-server/blob/main/LICENSE)
 [![CI](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml/badge.svg)](https://github.com/zino1337/acevo-server/actions/workflows/ci.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zino1337/acevo-server?cacheSeconds=3600)](https://hub.docker.com/r/zino1337/acevo-server)
@@ -16,12 +18,13 @@ Full README: https://github.com/zino1337/acevo-server
 
 ## Features
 
+- **Eifel Free Roam** with 13 starting parks and configurable traffic density, behavior and collisions
 - Web dashboard to configure and control the server, including a live driver overview
 - Live Practice leaderboard with optional Discord track record announcements
 - Mod support
 - Environment variables or server_launcher.json for easy server configuration
 - SteamCMD auto-update
-- Practice and Race Weekend support
+- Practice and Race Weekend with standing or rolling starts
 - Linux server via Proton
 - Headless deployment by default - no GPU needed
 - Host user/group mapping for volumes
@@ -50,6 +53,8 @@ Put the code into `STEAM_AUTH_CODE` and run `docker compose up -d` again.
 docker compose up -d
 ```
 
+For Eifel, set `EVENT_TYPE=Free_Roam`, `EVENT_TRACK=Eifel_Freeroam` and `FREEROAM_SPAWN=Adenau` in `.env`. Configure traffic, driving assists and the 110 official presets in the dashboard. Drivers with an existing BMW M4 GT3 setup should start from a fresh setup after the 0.10 suspension changes.
+
 ## Volumes
 
 The Steam volume keeps SteamCMD login state so Steam Guard is not required on every restart of the server.
@@ -66,7 +71,7 @@ Dashboard priority, so saved `server_launcher.json` values override conflicting 
 settings such as Steam credentials, dashboard auth, update controls, and paths always remain ENV-based. When both sources
 exist, the header shows the active priority and lets you switch back without deleting either configuration.
 
-The official AC EVO 0.9 launcher does not store the Mandatory Pitstop main switch in its JSON. An eligible imported
+The official AC EVO 0.9 and 0.10 launcher does not store the Mandatory Pitstop main switch in its JSON. An eligible imported
 file therefore defaults the switch to Off and shows a Dashboard warning until it is explicitly enabled.
 
 ## Ports
@@ -153,7 +158,7 @@ This section is shortened on Docker Hub. See the full table in the GitHub README
 | `SERVER_ENTRY_LIST_PATH`                | empty                          | Local entry list JSON path.                        |
 | `SERVER_RESULTS_POST_URL`               | empty                          | Result POST endpoint; put auth in URL query.       |
 | `SERVER_RESULTS_PATH`                   | empty                          | Local results save folder.                         |
-| `EVENT_TYPE`                            | `Practice`                     | `Practice` or `Race_Weekend`.                      |
+| `EVENT_TYPE`                            | `Practice`                     | `Practice`, `Race_Weekend` or `Free_Roam`.         |
 | `EVENT_TRACK`                           | `Nurburgring_Touristenfahrten` | Track token.                                       |
 | `EVENT_CARS`                            | `all`                          | Comma-separated car names/substrings, or `all`.    |
 | `EVENT_CAR_CATEGORY`                    | `all`                          | Car filters such as `Road`, `Track`, or `EV`.      |

@@ -270,9 +270,9 @@ class LaunchPayloadTests(unittest.TestCase):
             {"preset_xbgt2_mech_1", "preset_xbgt4_mech_1", "preset_mk8r_mech_1"},
         )
 
-    def test_0_9_car_catalog_matches_launcher_values(self):
+    def test_0_10_car_catalog_matches_launcher_values(self):
         cars = {car["internal_name"]: car for car in launch_payloads.load_config()["bundled_cars_data"]}
-        self.assertEqual(len(cars), 100)
+        self.assertEqual(len(cars), 110)
         self.assertEqual(
             {
                 name: (
@@ -285,55 +285,55 @@ class LaunchPayloadTests(unittest.TestCase):
                 for name in ("preset_r8gt2_mech_1", "preset_r8v10_mech_1", "preset_rx7fd_mech_1")
             },
             {
-                "preset_r8gt2_mech_1": ("Audi R8 LMS GT2 - GT2", 17.9, 1, 0, 0),
+                "preset_r8gt2_mech_1": ("Audi R8 LMS GT2 - GT2", 17.700676, 1, 0, 0),
                 "preset_r8v10_mech_1": (
                     "Audi R8 V10 performance quattro - Coupe quattro",
-                    13.5,
+                    13.161932,
                     0,
                     0,
                     0,
                 ),
-                "preset_rx7fd_mech_1": ("Mazda RX-7 FD Spirit R - Standard", 9.8, 0, 2, 0),
+                "preset_rx7fd_mech_1": ("Mazda RX-7 FD Spirit R - Standard", 9.78337097, 0, 2, 0),
             },
         )
 
         changed_pi = {
-            "preset_r8gt3_mech_1": 19.5,
-            "preset_r8gt4_mech_1": 14.7,
-            "preset_rs3_mech_1": 11.5,
-            "preset_rs6_mech_1": 11.9,
-            "preset_sq_mech_1": 10.8,
-            "preset_m2csr_mech_1": 11.7,
-            "preset_m2csr_mech_2": 12.0,
-            "preset_m4gt3_mech_1": 20.0,
-            "preset_dalexp_mech_1": 21.6,
-            "preset_dalsc_mech_3": 20.4,
-            "preset_296gt3_mech_1": 21.2,
-            "preset_f488ce_mech_1": 19.1,
-            "preset_f40lm_mech_1": 19.2,
-            "preset_msggt3_mech_1": 18.3,
-            "preset_nsxr_mech_1": 9.9,
-            "preset_xbgt2_mech_1": 18.2,
-            "preset_xbgt4_mech_1": 18.0,
-            "preset_stevo2_mech_1": 17.4,
-            "preset_exigev6_mech_2": 13.9,
-            "preset_exigev6_mech_1": 12.6,
-            "preset_mcgt2_mech_1": 16.7,
-            "preset_mx5ndcup_mech_1": 10.1,
-            "preset_mx5ndcup_mech_2": 10.4,
-            "preset_amggt2_mech_1": 17.0,
-            "preset_gt4csmr_mech_1": 15.4,
-            "preset_gt2rscs_mech_1": 17.2,
-            "preset_992c_mech_2": 16.3,
-            "preset_992c_mech_1": 16.3,
-            "preset_992c_mech_3": 16.3,
-            "preset_992ren_mech_1": 18.6,
-            "preset_992ren_mech_2": 19.2,
-            "preset_964_mech_1": 12.2,
-            "preset_964_mech_2": 12.3,
-            "preset_935_mech_1": 16.9,
-            "preset_mk8gti_mech_1": 10.6,
-            "preset_mk8r_mech_1": 9.8,
+            "preset_r8gt3_mech_1": 19.2236691,
+            "preset_r8gt4_mech_1": 14.6165209,
+            "preset_rs3_mech_1": 11.3594637,
+            "preset_rs6_mech_1": 11.4274368,
+            "preset_sq_mech_1": 10.8239946,
+            "preset_m2csr_mech_1": 11.7983818,
+            "preset_m2csr_mech_2": 12.1576262,
+            "preset_m4gt3_mech_1": 19.6088581,
+            "preset_dalexp_mech_1": 22.0273285,
+            "preset_dalsc_mech_3": 20.7925129,
+            "preset_296gt3_mech_1": 20.8905945,
+            "preset_f488ce_mech_1": 18.9557648,
+            "preset_f40lm_mech_1": 18.8915329,
+            "preset_msggt3_mech_1": 18.1996479,
+            "preset_nsxr_mech_1": 10.0230722,
+            "preset_xbgt2_mech_1": 18.1067924,
+            "preset_xbgt4_mech_1": 17.9960175,
+            "preset_stevo2_mech_1": 17.3133297,
+            "preset_exigev6_mech_2": 13.3862286,
+            "preset_exigev6_mech_1": 12.23773,
+            "preset_mcgt2_mech_1": 16.5471363,
+            "preset_mx5ndcup_mech_1": 10.6551752,
+            "preset_mx5ndcup_mech_2": 10.9520187,
+            "preset_amggt2_mech_1": 16.8664761,
+            "preset_gt4csmr_mech_1": 15.4174671,
+            "preset_gt2rscs_mech_1": 17.0973988,
+            "preset_992c_mech_2": 16.0055809,
+            "preset_992c_mech_1": 16.0055809,
+            "preset_992c_mech_3": 16.0055809,
+            "preset_992ren_mech_1": 18.5431824,
+            "preset_992ren_mech_2": 19.0709858,
+            "preset_964_mech_1": 11.789609,
+            "preset_964_mech_2": 11.8475046,
+            "preset_935_mech_1": 16.7833214,
+            "preset_mk8gti_mech_1": 10.6029663,
+            "preset_mk8r_mech_1": 9.7937746,
         }
         self.assertEqual({name: cars[name]["performance_indicator"] for name in changed_pi}, changed_pi)
         self.assertEqual(
@@ -386,9 +386,9 @@ class LaunchPayloadTests(unittest.TestCase):
         self.assertEqual(warnings_practice, [])
         game_config = season_doc_practice["game_config"]
         self.assertEqual(game_config["practice_duration"], 180)
-        self.assertEqual(game_config["qualify_duration"], 0)
-        self.assertEqual(game_config["warmup_duration"], 0)
-        self.assertEqual(game_config["race_duration"], 0)
+        self.assertNotIn("qualify_duration", game_config)
+        self.assertNotIn("warmup_duration", game_config)
+        self.assertNotIn("race_duration", game_config)
 
         _, season_doc_weekend, warnings_weekend = launch_payloads.build_documents(
             {
@@ -615,7 +615,7 @@ class LaunchPayloadTests(unittest.TestCase):
         self.assertEqual(
             warnings,
             [
-                "server_launcher.json: the official 0.9 launcher does not serialize the mandatory pitstop "
+                "server_launcher.json: the official launcher does not serialize the mandatory pitstop "
                 "enabled state; defaulting it to Off."
             ],
         )
@@ -827,6 +827,7 @@ class LaunchPayloadTests(unittest.TestCase):
     def test_dynamic_weather_session_times_include_default_date(self):
         _, season_doc, warnings = launch_payloads.build_documents(
             {
+                "EVENT_TYPE": "Race_Weekend",
                 "EVENT_WEATHER": "Scattered_Clouds",
                 "EVENT_WEATHER_BEHAVIOUR": "Dynamic",
             }
@@ -1149,7 +1150,7 @@ class LaunchPayloadTests(unittest.TestCase):
         server_doc, _, warnings, report = launch_payloads.build_documents_with_report({})
         self.assertEqual(warnings, [])
         self.assertEqual(selected_car_names(server_doc), all_car_names())
-        self.assertEqual(len(server_doc["allowed_cars_list_full"]), 100)
+        self.assertEqual(len(server_doc["allowed_cars_list_full"]), 110)
         self.assertEqual(resolved(report, "EVENT_CARS")["value"], "all")
         self.assertEqual(resolved(report, "EVENT_CARS")["source"], "default")
         self.assertEqual(resolved(report, "EVENT_CAR_CATEGORY")["value"], "all")
