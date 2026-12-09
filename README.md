@@ -55,6 +55,8 @@ docker compose up -d
 
 Select **Configuration → Event Settings → General → Free Roam** to host the Eifel. The session card controls the clock, traffic, collisions and starting park. The Assists tab sets driving aids. The Cars tab selects individual mechanical presets and their ballast and restrictor. The launch catalog contains 110 presets across 77 vehicle models. The restrictor uses the official launcher’s raw value. In the 0.10 server log, inputs of 0.1 and 0.2 retain their values, and higher tested inputs are capped at 0.2.
 
+Drivers can find an advertised Eifel server in the multiplayer browser’s **Free Roam** tab by searching for its server name.
+
 To start Eifel with traffic in Adenau, add these values to `.env` and run `docker compose up -d`.
 
 ```dotenv
