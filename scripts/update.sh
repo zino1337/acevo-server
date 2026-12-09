@@ -18,8 +18,8 @@ if [[ -z "${STEAMCMD_BIN}" ]]; then
   exit 1
 fi
 
-if [[ -z "${STEAM_USERNAME}" || -z "${STEAM_PASSWORD}" ]]; then
-  echo "ERROR: STEAM_USERNAME and STEAM_PASSWORD are required." >&2
+if [[ -z "${STEAM_USERNAME}" ]]; then
+  echo "ERROR: STEAM_USERNAME is required." >&2
   echo "Use your Steam account name (not email) for STEAM_USERNAME." >&2
   exit 2
 fi
@@ -29,8 +29,12 @@ print_hints() {
 
   case "${exit_code}" in
     5)
-      echo "Hint: Login denied (password or Steam Guard issue)." >&2
-      echo "Use Steam account name (not email) and a fresh STEAM_AUTH_CODE." >&2
+      if [[ -z "${STEAM_PASSWORD}" ]]; then
+        echo "Hint: Steam could not use the saved login. Set STEAM_PASSWORD, add a fresh STEAM_AUTH_CODE if requested, and recreate the container." >&2
+      else
+        echo "Hint: Login denied (password or Steam Guard issue)." >&2
+        echo "Use Steam account name (not email) and a fresh STEAM_AUTH_CODE." >&2
+      fi
       ;;
     8)
       echo "Hint: Missing entitlement/subscription for app ${APP_ID}." >&2
@@ -56,10 +60,14 @@ declare -a steamcmd_args
 steamcmd_args=(
   +@sSteamCmdForcePlatformType "${STEAM_PLATFORM_TYPE}"
   +force_install_dir "${SERVER_INSTALL_DIR}"
-  +login "${STEAM_USERNAME}" "${STEAM_PASSWORD}"
 )
-if [[ -n "${STEAM_AUTH_CODE}" ]]; then
-  steamcmd_args+=("${STEAM_AUTH_CODE}")
+if [[ -n "${STEAM_PASSWORD}" ]]; then
+  steamcmd_args+=(+login "${STEAM_USERNAME}" "${STEAM_PASSWORD}")
+  if [[ -n "${STEAM_AUTH_CODE}" ]]; then
+    steamcmd_args+=("${STEAM_AUTH_CODE}")
+  fi
+else
+  steamcmd_args+=(+@NoPromptForPassword 1 +login "${STEAM_USERNAME}")
 fi
 steamcmd_args+=("${app_update_args[@]}" +quit)
 
