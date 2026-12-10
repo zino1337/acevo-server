@@ -144,6 +144,7 @@ This section is shortened on Docker Hub. See the full table in the GitHub README
 | `SERVER_UDP_PORT`                       | `9700`                         | UDP listener port. Must match `SERVER_TCP_PORT`.   |
 | `SERVER_HTTP_PORT`                      | `8080`                         | HTTP/listing port.                                 |
 | `SERVER_MAX_PLAYERS`                    | `20`                           | Maximum player slots; downscaled to track max.     |
+| `SERVER_ALLOW_TRACK_LIMIT_OVERRIDE`     | `false`                        | Alpha option for up to 128 Eifel Free Roam slots.  |
 | `SERVER_TYPE`                           | `Ranked`                       | `Ranked` or `Unranked`.                            |
 | `SERVER_TUNING_TYPE`                    | `TuningAllowed`                | `TuningAllowed` or `TuningDenied`.                 |
 | `SERVER_ENTRY_LIST_URL`                 | empty                          | Remote entry list URL.                             |

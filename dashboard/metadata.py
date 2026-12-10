@@ -6,6 +6,7 @@ from the values the server pipeline actually accepts (car list, tracks, enum tok
 
 from __future__ import annotations
 
+import os
 import re
 
 from scripts import launch_payloads as lp
@@ -113,7 +114,7 @@ def track_display(track: dict) -> str:
     return f"{track['track']} {track['layout']} [{km_comma}km] (pit:{track['max_pit_slot']})"
 
 
-def _track_entry(track: dict) -> dict:
+def _track_entry(track: dict, mode: str, allow_override: bool) -> dict:
     return {
         "token": lp.track_token(track),
         "display": track_display(track),
@@ -124,6 +125,7 @@ def _track_entry(track: dict) -> dict:
         "is_rolling_start_allowed": track.get("is_rolling_start_allowed", False),
         "length_m": track["track_length"],
         "max_pit_slot": track["max_pit_slot"],
+        "player_slot_limit": lp.player_slot_limit(track, mode, allow_override),
     }
 
 
@@ -213,13 +215,17 @@ def _defaults(cfg: dict) -> dict:
 def build_metadata() -> dict:
     """Return everything the frontend needs, including the current mod directory."""
     cfg = lp.load_config()
+    allow_override = os.environ.get("SERVER_ALLOW_TRACK_LIMIT_OVERRIDE", "").strip().lower() in lp.TRUE_VALUES
     cars = [_car_entry(car) for car in cfg["cars_data"]]
     pis = [car["pi"] for car in cars if isinstance(car["pi"], (int, float))]
     return {
         "cars": cars,
         "pi_min": min(pis) if pis else 0.0,
         "pi_max": max(pis) if pis else 100.0,
-        "tracks": {name: [_track_entry(t) for t in tracks] for name, tracks in cfg["event_catalogs"].items()},
+        "tracks": {
+            name: [_track_entry(track, mode, allow_override) for track in cfg["event_catalogs"][name]]
+            for mode, name in lp.EVENT_CATALOGS.items()
+        },
         "enums": {key: _enum_options(key) for key in _ENUM_OPTIONS},
         "categories": _categories(),
         "defaults": _defaults(cfg),

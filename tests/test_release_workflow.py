@@ -32,6 +32,13 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("steps.docker-image-changes.outputs.changed == 'true'", workflow)
         self.assertIn("needs.check.outputs.docker_image_changed == 'true'", workflow)
 
+    def test_freeroam_alpha_builds_a_separate_image_tag(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("- v1.3.3-alpha.1", workflow)
+        alpha_tags = workflow.split("v1.3.3-alpha.1)", 1)[1].split(";;", 1)[0]
+        self.assertEqual(alpha_tags.strip(), 'tags="${DOCKER_IMAGE_NAME}:1.3.3-alpha.1"')
+        self.assertIn("github.ref_type == 'branch' || github.ref == 'refs/tags/v1.3.3-alpha.1'", workflow)
+
     def test_compose_files_keep_the_simple_latest_default(self):
         expected = "image: zino1337/acevo-server:latest"
         for name in ("docker-compose.yml", "docker-compose-race.yml", "docker-compose.winvol.yml"):

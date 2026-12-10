@@ -250,6 +250,23 @@ class FormToLauncherTests(unittest.TestCase):
 
 
 class SaveLoadTests(unittest.TestCase):
+    def test_experimental_slots_survive_dashboard_save_and_preview(self):
+        flag = "SERVER_ALLOW_TRACK_LIMIT_OVERRIDE"
+        with patch.dict(os.environ, {flag: "true"}), tempfile.TemporaryDirectory() as tmp:
+            track = metadata.build_metadata()["tracks"]["freeroam"][0]
+            self.assertEqual((track["max_pit_slot"], track["player_slot_limit"]), (24, 128))
+            self.assertNotIn(flag, config_io.dashboard_managed_env_keys())
+            form = config_io.launcher_to_form(load_fixture())
+            form["event"].update(type=launch_payloads.FREE_ROAM, track=track["token"])
+            form["server"]["max_players"] = 128
+            path = Path(tmp) / "server_launcher.json"
+            saved = config_io.save(form, path)
+            self.assertEqual(saved["report"]["server_summary"]["max_players"], 128)
+            reloaded = config_io.load_saved(path)
+            self.assertEqual(reloaded["server"]["max_players"], 128)
+            self.assertEqual(summary(config_io.validate(reloaded))[0]["max_players"], 128)
+            self.assertEqual(summary(config_io.validate(reloaded, env={flag: "false"}))[0]["max_players"], 24)
+
     def test_save_writes_file_that_round_trips(self):
         import tempfile
 

@@ -11,6 +11,7 @@ on:
       - staging
     tags:
       - v1.3.2-rc.1
+      - v1.3.3-alpha.1
   workflow_dispatch:
 
 permissions:
@@ -129,6 +130,9 @@ jobs:
             v1.3.2-rc.1)
               tags="${DOCKER_IMAGE_NAME}:1.3.2-rc.1"
               ;;
+            v1.3.3-alpha.1)
+              tags="${DOCKER_IMAGE_NAME}:1.3.3-alpha.1"
+              ;;
             *)
               echo "Docker image publishing is only configured for main or staging (got ${GITHUB_REF_NAME})."
               exit 1
@@ -169,7 +173,7 @@ jobs:
             --tag "${RC_IMAGE}" "${DOCKER_IMAGE_NAME}@${SOURCE_DIGEST}"
 
       - name: Build and push Docker image
-        if: github.ref_type == 'branch'
+        if: github.ref_type == 'branch' || github.ref == 'refs/tags/v1.3.3-alpha.1'
         uses: docker/build-push-action@v7
         with:
           context: .

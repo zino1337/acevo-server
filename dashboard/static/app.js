@@ -152,9 +152,9 @@ function clearCarWorkspace() {
   }
 }
 
-function trackPit(token) {
-  const found = allTracks().find((t) => t.token === token);
-  return found ? found.max_pit_slot : 50;
+function playerSlotLimit(token) {
+  const found = trackList().find((t) => t.token === token);
+  return found?.player_slot_limit ?? found?.max_pit_slot ?? 50;
 }
 
 function trackDisplay(token) {
@@ -430,7 +430,7 @@ function renderServer() {
   const grid = byId("server-fields");
   grid.innerHTML = "";
   const s = state.server;
-  const pit = trackPit(state.event.track);
+  const slotLimit = playerSlotLimit(state.event.track);
   grid.append(
     full(textField({ label: "Server Name", value: s.server_name, oninput: (v) => set(s, "server_name", v) })),
     numberField({ label: "TCP Port", value: s.tcp_port, min: 1, max: 65535, oninput: (v) => set(s, "tcp_port", +v) }),
@@ -443,10 +443,10 @@ function renderServer() {
       oninput: (v) => set(s, "http_port", +v),
     }),
     numberField({
-      label: `Max Players (≤ ${pit})`,
+      label: `Max Players (≤ ${slotLimit})`,
       value: s.max_players,
       min: 1,
-      max: pit,
+      max: slotLimit,
       oninput: (v) => set(s, "max_players", +v),
     }),
     switchRow("Cycle sessions", s.cycle_enabled, (v) => set(s, "cycle_enabled", v)),
@@ -521,8 +521,7 @@ function renderEvent() {
         const remembered = lastTrackPerMode.get(v);
         e.track = preferredTrack(tracks, previousTrack, remembered);
         lastTrackPerMode.set(v, e.track);
-        const pit = trackPit(e.track);
-        if (state.server.max_players > pit) state.server.max_players = pit;
+        state.server.max_players = Math.min(state.server.max_players, playerSlotLimit(e.track));
         renderEvent();
         renderServer();
         renderSessions();
@@ -562,9 +561,7 @@ function renderEvent() {
         onchange: (v) => {
           e.track = v;
           lastTrackPerMode.set(e.type, v);
-          // clamp max players to the new track's pit count
-          const pit = trackPit(v);
-          if (state.server.max_players > pit) state.server.max_players = pit;
+          state.server.max_players = Math.min(state.server.max_players, playerSlotLimit(v));
           renderServer();
           renderSessions();
           scheduleValidate();

@@ -23,7 +23,7 @@ from scripts import launch_payloads as lp
 from . import metadata
 
 _FALLBACK_TRACK = "Nurburgring|Touristenfahrten|Touristenfahrten Time Attack|19300"
-_NON_DASHBOARD_ENV_KEYS = {"SERVER_LAUNCHER_JSON", "ACEVO_SERVER_INSTALL_DIR"}
+_NON_DASHBOARD_ENV_KEYS = {"SERVER_LAUNCHER_JSON", "ACEVO_SERVER_INSTALL_DIR", "SERVER_ALLOW_TRACK_LIMIT_OVERRIDE"}
 _CAR_FILTER_ENV_KEYS = {
     "EVENT_CARS",
     "EVENT_CAR_CATEGORY",
@@ -864,7 +864,9 @@ def _env_conflicts(doc: dict, env: dict | None, cfg: dict) -> list[str]:
 
 def _validate_doc(doc: dict, env: dict | None = None, cfg: dict | None = None) -> dict:
     cfg = cfg or lp.load_config()
-    _server, _season, warnings, report = _build_doc(doc, {}, "dashboard")
+    runtime_env = os.environ if env is None else env
+    preview_env = {"SERVER_ALLOW_TRACK_LIMIT_OVERRIDE": runtime_env.get("SERVER_ALLOW_TRACK_LIMIT_OVERRIDE", "")}
+    _server, _season, warnings, report = _build_doc(doc, preview_env, "dashboard")
     return {
         "warnings": list(warnings),
         "report": report,

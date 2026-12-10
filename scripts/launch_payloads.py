@@ -111,6 +111,7 @@ ENV_BASE_KEYS = (
     "SERVER_LAUNCHER_JSON",
     "SERVER_NAME",
     "SERVER_MAX_PLAYERS",
+    "SERVER_ALLOW_TRACK_LIMIT_OVERRIDE",
     "SERVER_TCP_PORT",
     "SERVER_UDP_PORT",
     "SERVER_HTTP_PORT",
@@ -1295,6 +1296,12 @@ def selected_car_payload(state: EnvState, car_name: str) -> dict:
     }
 
 
+def player_slot_limit(track: dict, event_type: str, allow_override: bool) -> int:
+    if allow_override and event_type == FREE_ROAM and track_env_token(track) == "Eifel_Freeroam":
+        return 128
+    return int(track["max_pit_slot"])
+
+
 def build_server_doc(state: EnvState, cfg: dict, event_type: str, selected_cars: list[str], track: dict) -> dict:
     defaults = cfg["server_defaults"]
 
@@ -1302,17 +1309,25 @@ def build_server_doc(state: EnvState, cfg: dict, event_type: str, selected_cars:
     server_type = state.enum("SERVER_TYPE", cfg["mappings"]["server_type"], defaults["server_type"])
     tuning_type = state.enum("SERVER_TUNING_TYPE", cfg["mappings"]["tuning_type"], defaults["tuning_type"])
     max_players = state.integer("SERVER_MAX_PLAYERS", int(defaults["max_players"]))
-    track_max_players = int(track.get("max_pit_slot") or max_players)
+    allow_override = state.boolean("SERVER_ALLOW_TRACK_LIMIT_OVERRIDE", False)
+    track_max_players = player_slot_limit(track, event_type, allow_override)
+    limit_name = "track maximum"
+    if track_max_players > track["max_pit_slot"]:
+        limit_name = "experimental Free Roam maximum"
+        if max_players > track["max_pit_slot"]:
+            state.warn(
+                f"Experimental Free Roam slots requested: {max_players} (official limit {track['max_pit_slot']})."
+            )
     if track_max_players > 0 and max_players > track_max_players:
         state.warn(
-            f"SERVER_MAX_PLAYERS: {max_players} exceeds track maximum {track_max_players}, "
+            f"SERVER_MAX_PLAYERS: {max_players} exceeds {limit_name} {track_max_players}, "
             f"downscaled to {track_max_players}."
         )
         state.set(
             "SERVER_MAX_PLAYERS",
             track_max_players,
             "fallback",
-            f"downscaled from {max_players}; track maximum {track_max_players}",
+            f"downscaled from {max_players}; {limit_name} {track_max_players}",
         )
         max_players = track_max_players
     tcp_port = state.integer("SERVER_TCP_PORT", int(defaults["tcp_port"]))

@@ -995,6 +995,29 @@ class LaunchPayloadTests(unittest.TestCase):
         self.assertEqual(server_doc["max_players"], 19)
         self.assertEqual(resolved(report, "SERVER_MAX_PLAYERS")["value"], 19)
 
+    def test_experimental_freeroam_slots(self):
+        for mode, track, flag, requested, effective in (
+            ("Free_Roam", "Eifel_Freeroam", None, 128, 24),
+            ("Free_Roam", "Eifel_Freeroam", "false", 128, 24),
+            ("Free_Roam", "Eifel_Freeroam", "invalid", 128, 24),
+            ("Free_Roam", "Eifel_Freeroam", "true", 20, 20),
+            ("Free_Roam", "Eifel_Freeroam", "true", 32, 32),
+            ("Free_Roam", "Eifel_Freeroam", "true", 128, 128),
+            ("Free_Roam", "Eifel_Freeroam", "true", 250, 128),
+            ("Practice", "Nurburgring_Touristenfahrten", "true", 128, 50),
+            ("Race_Weekend", "Nurburgring_Nordschleife", "true", 128, 22),
+        ):
+            with self.subTest(mode=mode, flag=flag, requested=requested):
+                env = {"EVENT_TYPE": mode, "EVENT_TRACK": track, "SERVER_MAX_PLAYERS": str(requested)}
+                if flag is not None:
+                    env["SERVER_ALLOW_TRACK_LIMIT_OVERRIDE"] = flag
+                server, _, warnings, report = launch_payloads.build_documents_with_report(env)
+                self.assertEqual(server["max_players"], effective)
+                self.assertEqual(report["server_summary"]["max_players"], effective)
+                self.assertEqual(
+                    any("Experimental Free Roam" in msg for msg in warnings), mode == "Free_Roam" and effective > 24
+                )
+
     def test_unknown_values_warn_and_default(self):
         server_doc, season_doc, warnings = launch_payloads.build_documents(
             {

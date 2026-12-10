@@ -165,6 +165,7 @@ Set or adjust in `.env` or in the docker compose file.
 | `SERVER_ENTRY_LIST_URL`                          | empty                          | URL     | Remote entry list JSON URL passed to the server.                                                                                                    |
 | `SERVER_HTTP_PORT`                               | `8080`                         | integer | HTTP/listing port exposed by the server.                                                                                                            |
 | `SERVER_MAX_PLAYERS`                             | `20`                           | integer | Maximum player slots; downscaled to the selected track maximum if configured too high.                                                              |
+| `SERVER_ALLOW_TRACK_LIMIT_OVERRIDE`              | `false`                        | boolean | Alpha option for up to 128 Eifel Free Roam slots.                                                                                                   |
 | `SERVER_NAME`                                    | `AC EVO Nordschleife Trackday` | string  | Public server name.                                                                                                                                 |
 | `SERVER_RESULTS_POST_URL`                        | empty                          | string  | Experimental native result POST endpoint; include auth as query params if needed.                                                                   |
 | `SERVER_RESULTS_PATH`                            | empty                          | path    | Local results output folder passed to the server.                                                                                                   |
@@ -397,11 +398,11 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 
 ## Tracks
 
-Up to 24 drivers can explore the Eifel together on `Eifel_Freeroam`. Join the server from the multiplayer browser’s **Free Roam** tab.
+The official Eifel Free Roam limit is 24. To try the experimental 128-slot configuration, set `EVENT_TYPE=Free_Roam`, `EVENT_TRACK=Eifel_Freeroam`, `SERVER_ALLOW_TRACK_LIMIT_OVERRIDE=true` and `SERVER_MAX_PLAYERS=128`. The flag defaults to false. It applies only to Eifel Free Roam. The configured count is a request to the game server. Join from the multiplayer browser’s **Free Roam** tab.
 
 Use these underscore tokens for the environment variable `EVENT_TRACK`.
 All 35 Race Weekend layouts in build 27201407 support rolling starts.
-`SERVER_MAX_PLAYERS` is downscaled to the selected track maximum if it is configured too high.
+`SERVER_MAX_PLAYERS` is downscaled to the applicable limit if it is configured too high.
 
 | Name                                          | Track                         | Layout           | Max Players Practice | Max Players Race Weekend |
 | --------------------------------------------- | ----------------------------- | ---------------- | -------------------- | ------------------------ |
