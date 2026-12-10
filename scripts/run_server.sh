@@ -213,7 +213,10 @@ configure_proton_runtime() {
 
 log_fingerprint() {
   local proton_version
-  proton_version="$("${PROTON_BIN}" --version 2>/dev/null | head -n 1 || true)"
+  proton_version="$(head -n 1 "${PROTON_BIN%/*}/version" 2>/dev/null || true)"
+  if [[ -z "${proton_version}" ]]; then
+    proton_version="$("${PROTON_BIN}" --version 2>/dev/null | head -n 1 || true)"
+  fi
   [[ -n "${proton_version}" ]] || proton_version="unknown"
 
   echo "Runtime fingerprint: proton='${proton_version}' app_id=${APP_ID} install_dir=${SERVER_INSTALL_DIR} display=${XVFB_DISPLAY}"
