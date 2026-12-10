@@ -16,6 +16,8 @@ XVFB_DISPLAY="${XVFB_DISPLAY:-:99}"
 XVFB_SERVER_ARGS=(-screen 0 1024x768x24 -nolisten tcp -ac +extension GLX +render)
 ACEVO_FORCE_SOFTWARE_RENDERING="${ACEVO_FORCE_SOFTWARE_RENDERING:-true}"
 PAYLOAD_GENERATOR=/opt/acevo/scripts/launch_payloads.py
+SERVER_PATCHER=/opt/acevo/scripts/server_patch.py
+ACEVO_TRAFFIC_CRASH_FIX="${ACEVO_TRAFFIC_CRASH_FIX:-true}"
 SERVER_PAYLOAD_PATH=/tmp/acevo-serverconfig.b64
 SEASON_PAYLOAD_PATH=/tmp/acevo-seasondefinition.b64
 PAYLOAD_REPORT_PATH=/tmp/acevo-resolved-env.json
@@ -249,6 +251,21 @@ prepare_wine_prefix() {
   echo "Wine prefix ready: $(< "${version_file}") (previous: ${previous_version})"
 }
 
+# Prints the executable to start: a patched copy for server builds with the known
+# AI traffic crash, otherwise the installed one.
+select_dedicated_exe() {
+  local installed="$1" selected=""
+  if is_true "${ACEVO_TRAFFIC_CRASH_FIX}"; then
+    selected="$(python3 "${SERVER_PATCHER}" "${installed}")" || selected=""
+  else
+    echo "Traffic crash fix: disabled by ACEVO_TRAFFIC_CRASH_FIX." >&2
+  fi
+  if [[ -z "${selected}" || ! -f "${selected}" ]]; then
+    selected="${installed}"
+  fi
+  printf '%s\n' "${selected}"
+}
+
 print_crash_hint() {
   local exit_code="$1"
   local label="$2"
@@ -263,6 +280,7 @@ print_crash_hint() {
 run_dedicated_server() {
   local dedicated_dir="$1"
   local dedicated_name="$2"
+  local dedicated_file="${3:-$2}"
   local started_at runtime_seconds dedicated_exit consecutive_failures=0
 
   while true; do
@@ -271,7 +289,7 @@ run_dedicated_server() {
     (
       cd "${dedicated_dir}" || exit 1
       run_gracefully "${dedicated_name}" \
-        "${PROTON_BIN}" runinprefix "./${dedicated_name}" \
+        "${PROTON_BIN}" runinprefix "./${dedicated_file}" \
         -log_debug=gameplay "${EXTRA_ARGS[@]}" \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
@@ -348,11 +366,12 @@ prepare_wine_prefix
 DEDICATED_EXE_PATH="$(find "${SERVER_INSTALL_DIR}" -type f -name "${DEDICATED_EXE_NAME}" | head -n 1 || true)"
 if [[ -n "${DEDICATED_EXE_PATH}" ]]; then
   DEDICATED_EXE_DIR="$(dirname "${DEDICATED_EXE_PATH}")"
+  DEDICATED_EXE_PATH="$(select_dedicated_exe "${DEDICATED_EXE_PATH}")"
   chmod +x "${DEDICATED_EXE_PATH}"
   echo "Starting dedicated server with Proton + Xvfb (${XVFB_DISPLAY}): ${DEDICATED_EXE_PATH}"
 
   set +e
-  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}"
+  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}" "${DEDICATED_EXE_PATH##*/}"
   dedicated_exit=$?
   set -e
 
