@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the AC EVO dedicated server once, in the foreground (its lifetime = the server's).
+# Runs and supervises the AC EVO dedicated server in the foreground.
 # Invoked by the dashboard (dashboard/server_control.py) on Start / Restart, NOT by the
 # container entrypoint — so a Steam/server failure here never takes the dashboard down.
 # Assumes the PUID/PGID switch already happened in start.sh.
@@ -28,32 +28,13 @@ MIN_CPU_CORES=2
 MIN_MEM_BYTES=$((4 * 1024 * 1024 * 1024))
 MAX_SERVER_START_ATTEMPTS=3
 SERVER_RETRY_DELAY_SECONDS=2
+SERVER_STABLE_RUN_SECONDS=300
 
 export STEAM_COMPAT_CLIENT_INSTALL_PATH
 export STEAM_COMPAT_DATA_PATH
 export WINEPREFIX
 export ACEVO_SERVER_INSTALL_DIR="${SERVER_INSTALL_DIR}"
 export XDG_RUNTIME_DIR
-
-mkdir -p "${SERVER_INSTALL_DIR}"
-mkdir -p "${COMPATDATA_ROOT}"
-mkdir -p "${STEAM_COMPAT_DATA_PATH}"
-mkdir -p "${WINEPREFIX}"
-mkdir -p "${XDG_RUNTIME_DIR}"
-chmod 700 "${XDG_RUNTIME_DIR}" 2>/dev/null || true
-
-[[ -x "${PROTON_BIN}" ]] || {
-  echo "ERROR: Proton launcher missing: ${PROTON_BIN}" >&2
-  exit 1
-}
-[[ -x "${XVFB_BIN}" ]] || {
-  echo "ERROR: Xvfb missing: ${XVFB_BIN}" >&2
-  exit 1
-}
-[[ -f "${PAYLOAD_GENERATOR}" ]] || {
-  echo "ERROR: Launch payload generator missing: ${PAYLOAD_GENERATOR}" >&2
-  exit 1
-}
 
 XVFB_PID=""
 RESOURCE_BELOW_MIN=false
@@ -108,9 +89,6 @@ start_xvfb() {
     exit 1
   fi
 }
-
-ARGUMENTS_PATH="$(mktemp)"
-trap 'cleanup_runtime; rm -f -- "${ARGUMENTS_PATH}"' EXIT
 
 run_gracefully() {
   local label="$1"
@@ -285,39 +263,66 @@ print_crash_hint() {
 run_dedicated_server() {
   local dedicated_dir="$1"
   local dedicated_name="$2"
-  local attempt dedicated_exit
+  local started_at runtime_seconds dedicated_exit consecutive_failures=0
 
-  for ((attempt = 1; attempt <= MAX_SERVER_START_ATTEMPTS; attempt++)); do
-    if [[ "${attempt}" -gt 1 ]]; then
-      echo "Retrying dedicated server start (${attempt}/${MAX_SERVER_START_ATTEMPTS}) after runtime cleanup ..." >&2
-      cleanup_wine
-      cleanup_xvfb
-      sleep "${SERVER_RETRY_DELAY_SECONDS}"
-      start_xvfb
-    fi
-
-    set +e
+  while true; do
+    started_at=${SECONDS}
+    dedicated_exit=0
     (
-      cd "${dedicated_dir}"
+      cd "${dedicated_dir}" || exit 1
       run_gracefully "${dedicated_name}" \
         "${PROTON_BIN}" runinprefix "./${dedicated_name}" \
         -log_debug=gameplay "${EXTRA_ARGS[@]}" \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
-    )
-    dedicated_exit=$?
-    set -e
+    ) || dedicated_exit=$?
 
     if [[ "${dedicated_exit}" -eq 0 || "${dedicated_exit}" -eq 130 || "${dedicated_exit}" -eq 143 ]]; then
       return "${dedicated_exit}"
     fi
-    if [[ "${attempt}" -lt "${MAX_SERVER_START_ATTEMPTS}" ]]; then
-      echo "WARNING: ${dedicated_name} start attempt ${attempt} exited with code ${dedicated_exit}." >&2
-      continue
+    runtime_seconds=$((SECONDS - started_at))
+    if (( runtime_seconds >= SERVER_STABLE_RUN_SECONDS )); then
+      consecutive_failures=0
+      echo "Restarting ${dedicated_name} after ${runtime_seconds}s of runtime (exit ${dedicated_exit})." >&2
+    else
+      consecutive_failures=$((consecutive_failures + 1))
+      if (( consecutive_failures >= MAX_SERVER_START_ATTEMPTS )); then
+        return "${dedicated_exit}"
+      fi
+      echo "Retrying dedicated server start ($((consecutive_failures + 1))/${MAX_SERVER_START_ATTEMPTS}) after exit ${dedicated_exit}." >&2
     fi
-    return "${dedicated_exit}"
+    cleanup_runtime
+    sleep "${SERVER_RETRY_DELAY_SECONDS}"
+    start_xvfb
   done
 }
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
+mkdir -p "${SERVER_INSTALL_DIR}"
+mkdir -p "${COMPATDATA_ROOT}"
+mkdir -p "${STEAM_COMPAT_DATA_PATH}"
+mkdir -p "${WINEPREFIX}"
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 700 "${XDG_RUNTIME_DIR}" 2>/dev/null || true
+
+[[ -x "${PROTON_BIN}" ]] || {
+  echo "ERROR: Proton launcher missing: ${PROTON_BIN}" >&2
+  exit 1
+}
+[[ -x "${XVFB_BIN}" ]] || {
+  echo "ERROR: Xvfb missing: ${XVFB_BIN}" >&2
+  exit 1
+}
+[[ -f "${PAYLOAD_GENERATOR}" ]] || {
+  echo "ERROR: Launch payload generator missing: ${PAYLOAD_GENERATOR}" >&2
+  exit 1
+}
+
+ARGUMENTS_PATH="$(mktemp)"
+trap 'cleanup_runtime; rm -f -- "${ARGUMENTS_PATH}"' EXIT
 
 configure_proton_runtime
 log_fingerprint

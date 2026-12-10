@@ -28,6 +28,10 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 - Headless deployment by default - no GPU needed
 - Host user/group mapping for volumes
 
+After an unexpected game-process exit, the image cleans up Proton and restarts the server.
+Three consecutive runs shorter than five minutes that end in errors stop automatic retries.
+A run lasting at least five minutes resets that count. Stopping the server from the dashboard ends the session.
+
 ## Requirements
 
 - Docker and Docker Compose
