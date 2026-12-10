@@ -58,6 +58,50 @@ class StartupUpdateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(events, ["dashboard"])
 
+    def test_dedicated_server_recovery(self):
+        supervisor = """
+source "$1"
+long_run="$2"
+shift 2
+outcomes=("$@")
+attempt=0
+EXTRA_ARGS=()
+SERVER_PAYLOAD=test
+SEASON_PAYLOAD=test
+SERVER_RETRY_DELAY_SECONDS=0
+
+# Select the elapsed-time branch without sleeping in the test.
+start_xvfb() {
+    SERVER_STABLE_RUN_SECONDS=300
+    if [[ "$attempt" == "$long_run" ]]; then SERVER_STABLE_RUN_SECONDS=0; fi
+}
+cleanup_runtime() { echo cleanup; attempt=$((attempt + 1)); }
+run_gracefully() { echo launch; return "${outcomes[attempt]:-99}"; }
+start_xvfb
+run_dedicated_server . test.exe
+"""
+        cases = [
+            # Only early failures count towards the three-attempt limit.
+            ([3, 3, 7, 0], -1, 7, 3),
+            ([3, 3, 3, 3, 3, 0], 2, 0, 6),
+            ([3, 3, 3, 3, 3, 7, 0], 2, 7, 6),
+            ([3, 130, 0], -1, 130, 2),
+            ([143, 0], -1, 143, 1),
+            ([0, 3], -1, 0, 1),
+        ]
+        for exits, long_run, expected_exit, launches in cases:
+            with self.subTest(exits=exits, long_run=long_run):
+                result = subprocess.run(
+                    ["bash", "-c", supervisor, "test", str(RUN_SERVER_SCRIPT), str(long_run), *map(str, exits)],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                self.assertEqual(result.returncode, expected_exit, result.stderr)
+                self.assertEqual(result.stdout.splitlines().count("launch"), launches)
+                self.assertEqual(result.stdout.splitlines().count("cleanup"), launches - 1)
+
     def test_auto_update_true_runs_update_before_dashboard(self):
         result, events = self.run_update_flow("true")
 

@@ -36,7 +36,8 @@ RUN dpkg --add-architecture i386 \
     && rm -f /etc/machine-id \
     && dbus-uuidgen --ensure=/etc/machine-id \
     && curl -fsSL -o /tmp/proton.tar.gz \
-        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton10-34/GE-Proton10-34.tar.gz" \
+        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-17/GE-Proton11-17-x86_64.tar.gz" \
+    && echo "2ea856b78585da26858095001c2f41daae4b418c024d26aa752e7b260fe94c78  /tmp/proton.tar.gz" | sha256sum --check --strict \
     && mkdir -p /tmp/proton \
     && tar -xzf /tmp/proton.tar.gz -C /tmp/proton --strip-components=1 \
     && cp -a /tmp/proton/. /usr/local/bin/ \
