@@ -240,27 +240,35 @@ run_payload_generator() {
   fi
 }
 
-bootstrap_wine_prefix_if_needed() {
+prepare_wine_prefix() {
+  local version_file="${STEAM_COMPAT_DATA_PATH}/version"
+  local previous_version="unversioned"
+  if [[ -s "${version_file}" ]]; then
+    previous_version="$(< "${version_file}")"
+  fi
+
   if [[ -f "${WINEPREFIX}/system.reg" && -f "${WINEPREFIX}/user.reg" ]]; then
-    return 0
-  fi
-
-  echo "Detected fresh/partial Wine prefix at ${WINEPREFIX}; bootstrapping via Proton wineboot ..."
-  set +e
-  "${PROTON_BIN}" run wineboot -u > /tmp/acevo-wineboot.log 2>&1
-  local wineboot_exit=$?
-  set -e
-
-  if [[ "${wineboot_exit}" -ne 0 ]]; then
-    echo "WARNING: wineboot bootstrap exited with code ${wineboot_exit}." >&2
-    if [[ -f /tmp/acevo-wineboot.log ]]; then
-      tail -n 120 /tmp/acevo-wineboot.log || true
+    # runinprefix skips Proton prefix migrations. Let Proton check its own
+    # version and refresh the existing prefix before launching the server.
+    echo "Checking persisted Wine prefix (previous version: ${previous_version}) ..."
+    if ! "${PROTON_BIN}" getcompatpath / >/dev/null; then
+      echo "ERROR: Proton could not prepare the persisted Wine prefix." >&2
+      return 1
     fi
-    return "${wineboot_exit}"
+  else
+    echo "Preparing fresh/partial Wine prefix at ${WINEPREFIX} ..."
+    if ! "${PROTON_BIN}" run wineboot -u > /tmp/acevo-wineboot.log 2>&1; then
+      echo "ERROR: Proton wineboot failed." >&2
+      tail -n 120 /tmp/acevo-wineboot.log >&2 || true
+      return 1
+    fi
   fi
 
-  echo "Wine prefix bootstrap finished."
-  return 0
+  if [[ ! -s "${version_file}" || ! -s "${WINEPREFIX}/system.reg" || ! -s "${WINEPREFIX}/user.reg" ]]; then
+    echo "ERROR: Proton prefix preparation did not produce the version and registry files." >&2
+    return 1
+  fi
+  echo "Wine prefix ready: $(< "${version_file}") (previous: ${previous_version})"
 }
 
 print_crash_hint() {
@@ -330,7 +338,7 @@ SEASON_PAYLOAD="$(< "${SEASON_PAYLOAD_PATH}")"
 }
 
 start_xvfb
-bootstrap_wine_prefix_if_needed || true
+prepare_wine_prefix
 
 DEDICATED_EXE_PATH="$(find "${SERVER_INSTALL_DIR}" -type f -name "${DEDICATED_EXE_NAME}" | head -n 1 || true)"
 if [[ -n "${DEDICATED_EXE_PATH}" ]]; then
