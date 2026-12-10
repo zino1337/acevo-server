@@ -28,6 +28,10 @@ Not affiliated with Kunos Simulazioni or Assetto Corsa.
 - Headless deployment by default - no GPU needed
 - Host user/group mapping for volumes
 
+After an unexpected game-process exit, the image cleans up Proton and restarts the server.
+Three consecutive runs shorter than five minutes that end in errors stop automatic retries.
+A run lasting at least five minutes resets that count. Stopping the server from the dashboard ends the session.
+
 ## Requirements
 
 - Docker and Docker Compose
@@ -140,6 +144,7 @@ Set or adjust in `.env` or in the docker compose file.
 | Name                                             | Default                        | Type    | Description                                                                                                                                         |
 | ------------------------------------------------ | ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ACEVO_FORCE_SOFTWARE_RENDERING`                 | `true`                         | boolean | Forces Proton/WineD3D and Mesa llvmpipe software rendering for broad no-GPU host compatibility.                                                     |
+| `ACEVO_TRAFFIC_CRASH_FIX`                        | `true`                         | boolean | Starts a patched copy of server 0.10.0+release.105 that avoids the AI traffic crash (exit code 3).                                                  |
 | `AUTO_START_SERVER`                              | `true`                         | boolean | Start the AC EVO server automatically when the container starts (the dashboard can stop/restart it).                                                |
 | `AUTO_UPDATE`                                    | `true`                         | boolean | Updates the dedicated server once when the container starts; dashboard server restarts skip the update.                                             |
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                                                     |

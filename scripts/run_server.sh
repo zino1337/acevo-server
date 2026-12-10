@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the AC EVO dedicated server once, in the foreground (its lifetime = the server's).
+# Runs and supervises the AC EVO dedicated server in the foreground.
 # Invoked by the dashboard (dashboard/server_control.py) on Start / Restart, NOT by the
 # container entrypoint — so a Steam/server failure here never takes the dashboard down.
 # Assumes the PUID/PGID switch already happened in start.sh.
@@ -16,6 +16,8 @@ XVFB_DISPLAY="${XVFB_DISPLAY:-:99}"
 XVFB_SERVER_ARGS=(-screen 0 1024x768x24 -nolisten tcp -ac +extension GLX +render)
 ACEVO_FORCE_SOFTWARE_RENDERING="${ACEVO_FORCE_SOFTWARE_RENDERING:-true}"
 PAYLOAD_GENERATOR=/opt/acevo/scripts/launch_payloads.py
+SERVER_PATCHER=/opt/acevo/scripts/server_patch.py
+ACEVO_TRAFFIC_CRASH_FIX="${ACEVO_TRAFFIC_CRASH_FIX:-true}"
 SERVER_PAYLOAD_PATH=/tmp/acevo-serverconfig.b64
 SEASON_PAYLOAD_PATH=/tmp/acevo-seasondefinition.b64
 PAYLOAD_REPORT_PATH=/tmp/acevo-resolved-env.json
@@ -28,32 +30,13 @@ MIN_CPU_CORES=2
 MIN_MEM_BYTES=$((4 * 1024 * 1024 * 1024))
 MAX_SERVER_START_ATTEMPTS=3
 SERVER_RETRY_DELAY_SECONDS=2
+SERVER_STABLE_RUN_SECONDS=300
 
 export STEAM_COMPAT_CLIENT_INSTALL_PATH
 export STEAM_COMPAT_DATA_PATH
 export WINEPREFIX
 export ACEVO_SERVER_INSTALL_DIR="${SERVER_INSTALL_DIR}"
 export XDG_RUNTIME_DIR
-
-mkdir -p "${SERVER_INSTALL_DIR}"
-mkdir -p "${COMPATDATA_ROOT}"
-mkdir -p "${STEAM_COMPAT_DATA_PATH}"
-mkdir -p "${WINEPREFIX}"
-mkdir -p "${XDG_RUNTIME_DIR}"
-chmod 700 "${XDG_RUNTIME_DIR}" 2>/dev/null || true
-
-[[ -x "${PROTON_BIN}" ]] || {
-  echo "ERROR: Proton launcher missing: ${PROTON_BIN}" >&2
-  exit 1
-}
-[[ -x "${XVFB_BIN}" ]] || {
-  echo "ERROR: Xvfb missing: ${XVFB_BIN}" >&2
-  exit 1
-}
-[[ -f "${PAYLOAD_GENERATOR}" ]] || {
-  echo "ERROR: Launch payload generator missing: ${PAYLOAD_GENERATOR}" >&2
-  exit 1
-}
 
 XVFB_PID=""
 RESOURCE_BELOW_MIN=false
@@ -108,9 +91,6 @@ start_xvfb() {
     exit 1
   fi
 }
-
-ARGUMENTS_PATH="$(mktemp)"
-trap 'cleanup_runtime; rm -f -- "${ARGUMENTS_PATH}"' EXIT
 
 run_gracefully() {
   local label="$1"
@@ -213,7 +193,10 @@ configure_proton_runtime() {
 
 log_fingerprint() {
   local proton_version
-  proton_version="$("${PROTON_BIN}" --version 2>/dev/null | head -n 1 || true)"
+  proton_version="$(head -n 1 "${PROTON_BIN%/*}/version" 2>/dev/null || true)"
+  if [[ -z "${proton_version}" ]]; then
+    proton_version="$("${PROTON_BIN}" --version 2>/dev/null | head -n 1 || true)"
+  fi
   [[ -n "${proton_version}" ]] || proton_version="unknown"
 
   echo "Runtime fingerprint: proton='${proton_version}' app_id=${APP_ID} install_dir=${SERVER_INSTALL_DIR} display=${XVFB_DISPLAY}"
@@ -237,27 +220,50 @@ run_payload_generator() {
   fi
 }
 
-bootstrap_wine_prefix_if_needed() {
+prepare_wine_prefix() {
+  local version_file="${STEAM_COMPAT_DATA_PATH}/version"
+  local previous_version="unversioned"
+  if [[ -s "${version_file}" ]]; then
+    previous_version="$(< "${version_file}")"
+  fi
+
   if [[ -f "${WINEPREFIX}/system.reg" && -f "${WINEPREFIX}/user.reg" ]]; then
-    return 0
-  fi
-
-  echo "Detected fresh/partial Wine prefix at ${WINEPREFIX}; bootstrapping via Proton wineboot ..."
-  set +e
-  "${PROTON_BIN}" run wineboot -u > /tmp/acevo-wineboot.log 2>&1
-  local wineboot_exit=$?
-  set -e
-
-  if [[ "${wineboot_exit}" -ne 0 ]]; then
-    echo "WARNING: wineboot bootstrap exited with code ${wineboot_exit}." >&2
-    if [[ -f /tmp/acevo-wineboot.log ]]; then
-      tail -n 120 /tmp/acevo-wineboot.log || true
+    # runinprefix skips Proton prefix migrations. Let Proton check its own
+    # version and refresh the existing prefix before launching the server.
+    echo "Checking persisted Wine prefix (previous version: ${previous_version}) ..."
+    if ! "${PROTON_BIN}" getcompatpath / >/dev/null; then
+      echo "ERROR: Proton could not prepare the persisted Wine prefix." >&2
+      return 1
     fi
-    return "${wineboot_exit}"
+  else
+    echo "Preparing fresh/partial Wine prefix at ${WINEPREFIX} ..."
+    if ! "${PROTON_BIN}" run wineboot -u > /tmp/acevo-wineboot.log 2>&1; then
+      echo "ERROR: Proton wineboot failed." >&2
+      tail -n 120 /tmp/acevo-wineboot.log >&2 || true
+      return 1
+    fi
   fi
 
-  echo "Wine prefix bootstrap finished."
-  return 0
+  if [[ ! -s "${version_file}" || ! -s "${WINEPREFIX}/system.reg" || ! -s "${WINEPREFIX}/user.reg" ]]; then
+    echo "ERROR: Proton prefix preparation did not produce the version and registry files." >&2
+    return 1
+  fi
+  echo "Wine prefix ready: $(< "${version_file}") (previous: ${previous_version})"
+}
+
+# Prints the executable to start: a patched copy for server builds with the known
+# AI traffic crash, otherwise the installed one.
+select_dedicated_exe() {
+  local installed="$1" selected=""
+  if is_true "${ACEVO_TRAFFIC_CRASH_FIX}"; then
+    selected="$(python3 "${SERVER_PATCHER}" "${installed}")" || selected=""
+  else
+    echo "Traffic crash fix: disabled by ACEVO_TRAFFIC_CRASH_FIX." >&2
+  fi
+  if [[ -z "${selected}" || ! -f "${selected}" ]]; then
+    selected="${installed}"
+  fi
+  printf '%s\n' "${selected}"
 }
 
 print_crash_hint() {
@@ -274,39 +280,67 @@ print_crash_hint() {
 run_dedicated_server() {
   local dedicated_dir="$1"
   local dedicated_name="$2"
-  local attempt dedicated_exit
+  local dedicated_file="${3:-$2}"
+  local started_at runtime_seconds dedicated_exit consecutive_failures=0
 
-  for ((attempt = 1; attempt <= MAX_SERVER_START_ATTEMPTS; attempt++)); do
-    if [[ "${attempt}" -gt 1 ]]; then
-      echo "Retrying dedicated server start (${attempt}/${MAX_SERVER_START_ATTEMPTS}) after runtime cleanup ..." >&2
-      cleanup_wine
-      cleanup_xvfb
-      sleep "${SERVER_RETRY_DELAY_SECONDS}"
-      start_xvfb
-    fi
-
-    set +e
+  while true; do
+    started_at=${SECONDS}
+    dedicated_exit=0
     (
-      cd "${dedicated_dir}"
+      cd "${dedicated_dir}" || exit 1
       run_gracefully "${dedicated_name}" \
-        "${PROTON_BIN}" runinprefix "./${dedicated_name}" \
+        "${PROTON_BIN}" runinprefix "./${dedicated_file}" \
         -log_debug=gameplay "${EXTRA_ARGS[@]}" \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
-    )
-    dedicated_exit=$?
-    set -e
+    ) || dedicated_exit=$?
 
     if [[ "${dedicated_exit}" -eq 0 || "${dedicated_exit}" -eq 130 || "${dedicated_exit}" -eq 143 ]]; then
       return "${dedicated_exit}"
     fi
-    if [[ "${attempt}" -lt "${MAX_SERVER_START_ATTEMPTS}" ]]; then
-      echo "WARNING: ${dedicated_name} start attempt ${attempt} exited with code ${dedicated_exit}." >&2
-      continue
+    runtime_seconds=$((SECONDS - started_at))
+    if (( runtime_seconds >= SERVER_STABLE_RUN_SECONDS )); then
+      consecutive_failures=0
+      echo "Restarting ${dedicated_name} after ${runtime_seconds}s of runtime (exit ${dedicated_exit})." >&2
+    else
+      consecutive_failures=$((consecutive_failures + 1))
+      if (( consecutive_failures >= MAX_SERVER_START_ATTEMPTS )); then
+        return "${dedicated_exit}"
+      fi
+      echo "Retrying dedicated server start ($((consecutive_failures + 1))/${MAX_SERVER_START_ATTEMPTS}) after exit ${dedicated_exit}." >&2
     fi
-    return "${dedicated_exit}"
+    cleanup_runtime
+    sleep "${SERVER_RETRY_DELAY_SECONDS}"
+    start_xvfb
   done
 }
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
+mkdir -p "${SERVER_INSTALL_DIR}"
+mkdir -p "${COMPATDATA_ROOT}"
+mkdir -p "${STEAM_COMPAT_DATA_PATH}"
+mkdir -p "${WINEPREFIX}"
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 700 "${XDG_RUNTIME_DIR}" 2>/dev/null || true
+
+[[ -x "${PROTON_BIN}" ]] || {
+  echo "ERROR: Proton launcher missing: ${PROTON_BIN}" >&2
+  exit 1
+}
+[[ -x "${XVFB_BIN}" ]] || {
+  echo "ERROR: Xvfb missing: ${XVFB_BIN}" >&2
+  exit 1
+}
+[[ -f "${PAYLOAD_GENERATOR}" ]] || {
+  echo "ERROR: Launch payload generator missing: ${PAYLOAD_GENERATOR}" >&2
+  exit 1
+}
+
+ARGUMENTS_PATH="$(mktemp)"
+trap 'cleanup_runtime; rm -f -- "${ARGUMENTS_PATH}"' EXIT
 
 configure_proton_runtime
 log_fingerprint
@@ -327,16 +361,17 @@ SEASON_PAYLOAD="$(< "${SEASON_PAYLOAD_PATH}")"
 }
 
 start_xvfb
-bootstrap_wine_prefix_if_needed || true
+prepare_wine_prefix
 
 DEDICATED_EXE_PATH="$(find "${SERVER_INSTALL_DIR}" -type f -name "${DEDICATED_EXE_NAME}" | head -n 1 || true)"
 if [[ -n "${DEDICATED_EXE_PATH}" ]]; then
   DEDICATED_EXE_DIR="$(dirname "${DEDICATED_EXE_PATH}")"
+  DEDICATED_EXE_PATH="$(select_dedicated_exe "${DEDICATED_EXE_PATH}")"
   chmod +x "${DEDICATED_EXE_PATH}"
   echo "Starting dedicated server with Proton + Xvfb (${XVFB_DISPLAY}): ${DEDICATED_EXE_PATH}"
 
   set +e
-  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}"
+  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}" "${DEDICATED_EXE_PATH##*/}"
   dedicated_exit=$?
   set -e
 
