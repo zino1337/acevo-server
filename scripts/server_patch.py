@@ -1,10 +1,9 @@
 """Work around the AC EVO 0.10 AI traffic crash (exit code 3, issue #15).
 
-An AI car without reserved path points marks its reserved range as empty with
-first=0x7FFFFFFF and last=0x80000001. The server mistakes that marker for more than
-500 passed points and subtracts 500 from both values. `last` wraps around to a large
-positive number, so the next lane change or merge reads far past the end of the path
-and the process dies with an unhandled std::out_of_range.
+Every AI car stores the first and last index of the path points it has reserved. The
+constructor leaves both fields uninitialized. A car that plans a lane change while it
+is being spawned therefore uses leftover memory as the last index, walks past the end
+of its path and the process dies with an unhandled std::out_of_range.
 
 The installed executable is never modified. A patched copy is written next to it, and
 only when the installed file is byte-identical to a build listed in BUILDS. Any other
@@ -37,18 +36,24 @@ PATCHED_NAME = "AssettoCorsaEVOServer.issue15.exe"
 BUILDS = {
     "e9140b4beedd9353bbe9550041d486e9c3cef1002ee1766f08801b374c7a4390": Build(
         name="0.10.0+release.105",
-        patched_sha256="cb91b4d0e7721b127b6d9791afca16b07c0acee13a94634e09850c2f5b229e36",
+        patched_sha256="24d839534629cd58a7922c4fec804d3d6aca90d6a61abf5692be9cbf64d07db7",
         edits=(
-            # Trim passed points only when the first index is real, not the empty marker.
+            # Constructor: clear the reserved index range together with its neighbours.
+            Edit(
+                0xC6B42F,
+                bytes.fromhex("4889bb780100004889bb800100004889bb880100004088bba8010000"),
+                bytes.fromhex("c5f9efc0c5fe7f8378010000c5fe7f839c010000c5f8770f1f440000"),
+            ),
+            # Path trimming: leave the "nothing reserved" marker alone. Subtracting 500
+            # from it would wrap around to a huge last index.
             Edit(
                 0xC8E9C2,
                 bytes.fromhex("3df40100000f8ee4000000488d8ba08c0000483bd90f84bc000000"),
                 bytes.fromhex("8d880bfeffff81f9ffffff000f87dd000000488d8ba08c00006690"),
             ),
-            # Lane change and merge: skip reserved points past the end of the path.
-            Edit(0xCACFEF, bytes.fromhex("0f86fd010000"), bytes.fromhex("0f8620000000")),
-            # Car removal: skip reserved points past the end of the path.
-            Edit(0xCA844B, bytes.fromhex("764b"), bytes.fromhex("761d")),
+            # Lane change and car removal: stop at the end of the path instead of throwing.
+            Edit(0xCAD1F2, bytes.fromhex("e80bff42ff90"), bytes.fromhex("93e92efeffff")),
+            Edit(0xCA844B, bytes.fromhex("764b"), bytes.fromhex("762f")),
         ),
     ),
 }
