@@ -804,9 +804,32 @@ def _load_static_config() -> dict:
     }
 
 
+def installed_eifel_limit(install_dir: Path, bundled_limit: int) -> int:
+    try:
+        events = _read_json(install_dir / "events_freeroam.json")["events"]
+    except FileNotFoundError:
+        return 24 if (install_dir / "AssettoCorsaEVOServer.exe").is_file() else bundled_limit
+    except (OSError, ValueError, KeyError, TypeError):
+        return 24
+    if isinstance(events, list):
+        for event in events:
+            if isinstance(event, dict) and event.get("track") == "Eifel" and event.get("layout") == "Freeroam":
+                limit = event.get("max_pit_slot")
+                if type(limit) is int and limit > 0:
+                    return min(limit, bundled_limit)
+    return 24
+
+
 def load_config() -> dict:
-    """Load static mappings plus the current server and KSPKG car catalogs."""
+    """Load static mappings plus the current Steam event limit and car catalogs."""
     cfg = dict(_load_static_config())
+    install_dir = Path(os.environ.get("ACEVO_SERVER_INSTALL_DIR", "/data/server"))
+    eifel = cfg["event_catalogs"]["freeroam"][0]
+    limit = installed_eifel_limit(install_dir, eifel["max_pit_slot"])
+    if limit != eifel["max_pit_slot"]:
+        eifel = dict(eifel, max_pit_slot=limit)
+        cfg["event_catalogs"] = {**cfg["event_catalogs"], "freeroam": [eifel]}
+        cfg["tracks_by_event"] = {**cfg["tracks_by_event"], FREE_ROAM: dict.fromkeys(track_aliases(eifel), eifel)}
     official_cars = _official_cars(cfg["bundled_cars_data"])
     official_ids = {car["internal_name"] for car in official_cars}
     mods_dir = Path(os.environ.get("ACEVO_MODS_DIR", "/data/mods"))

@@ -239,6 +239,9 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
     max_players = _as_int(server.get("max_players"), int(cfg["server_defaults"]["max_players"]))
     pit = _pit_by_token().get(track_token)
     max_players_limit = _as_int(server.get("max_players_limit"), pit or max_players) or (pit or max_players)
+    if event_type == lp.FREE_ROAM:
+        max_players_limit = cfg["event_catalogs"]["freeroam"][0]["max_pit_slot"]
+        max_players = min(max_players, max_players_limit)
 
     server_block = {
         "SelectedServerTypeValue": _as_str(server.get("server_type")) or cfg["server_defaults"]["server_type"],
@@ -423,6 +426,11 @@ def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
         **{key: event.get(native, default) for key, (native, default) in lp.ASSIST_PREFERENCES.items()},
         "show_only_selected": _as_bool(_get(event, "ShowOnlySelected", "show_only_selected", default=False)),
     }
+
+    if event_form["type"] == lp.FREE_ROAM:
+        limit = cfg["event_catalogs"]["freeroam"][0]["max_pit_slot"]
+        server_form["max_players_limit"] = limit
+        server_form["max_players"] = min(server_form["max_players"], limit)
 
     cars_form: list[dict] = []
     for entry in event.get("Cars") or []:

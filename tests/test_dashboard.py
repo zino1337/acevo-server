@@ -28,6 +28,39 @@ def summary(result):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_eifel_capacity_follows_installed_catalog_and_updates_saved_profiles(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.dict(os.environ, {"ACEVO_SERVER_INSTALL_DIR": temp_dir}):
+            root = Path(temp_dir)
+            catalog = root / "events_freeroam.json"
+            original = {"track": "Eifel", "layout": "Freeroam"}
+            native = {"Server": {"MaxPlayers": 24, "MaxPlayersLimit": 24}, "Event": {"type": launch_payloads.FREE_ROAM}}
+            env = {"EVENT_TYPE": "Free_Roam", "EVENT_TRACK": "Eifel_Freeroam"}
+
+            def ceiling():
+                return metadata.build_metadata()["tracks"]["freeroam"][0]["max_pit_slot"]
+
+            self.assertEqual(ceiling(), 500)
+            (root / "AssettoCorsaEVOServer.exe").touch()
+            self.assertEqual(ceiling(), 24)
+            for content, expected in (("bad json", 24), ("null", 24), ('{"events": []}', 24)):
+                catalog.write_text(content, encoding="utf-8")
+                self.assertEqual(ceiling(), expected)
+            for limit in (24, 500, 24):
+                catalog.write_text(json.dumps({"events": [dict(original, max_pit_slot=limit)]}), encoding="utf-8")
+                self.assertEqual(ceiling(), limit)
+                form = config_io.launcher_to_form(native)
+                self.assertEqual(form["server"]["max_players"], 24)
+                self.assertEqual(form["server"]["max_players_limit"], limit)
+                for requested in (24, 250, 300, 500, 501):
+                    with self.subTest(limit=limit, requested=requested):
+                        effective = min(requested, limit)
+                        form["server"]["max_players"] = requested
+                        saved = config_io.form_to_launcher(form)
+                        self.assertEqual(saved["Server"]["MaxPlayersLimit"], limit)
+                        self.assertEqual(config_io.launcher_to_form(saved)["server"]["max_players"], effective)
+                        server, _, _ = launch_payloads.build_documents(dict(env, SERVER_MAX_PLAYERS=str(requested)))
+                        self.assertEqual(server["max_players"], effective)
+
     def test_metadata_has_cars_tracks_enums(self):
         meta = metadata.build_metadata()
         car_count = len(launch_payloads.load_config()["cars_data"])

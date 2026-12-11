@@ -32,6 +32,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("steps.docker-image-changes.outputs.changed == 'true'", workflow)
         self.assertIn("needs.check.outputs.docker_image_changed == 'true'", workflow)
 
+    def test_stock_staging_tag_publishes_only_its_version_with_the_fix_disabled(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        block = workflow.split("v*-staging-stock.*)", 1)[1].split(";;", 1)[0]
+        self.assertIn('tags="${DOCKER_IMAGE_NAME}:${GITHUB_REF_NAME#v}"', block)
+        self.assertNotIn(":latest", block)
+        self.assertNotIn(":staging", block)
+        self.assertIn("traffic_fix=false", block)
+        self.assertIn("build-args: TRAFFIC_FIX_DEFAULT=${{ steps.docker-image-tags.outputs.traffic_fix }}", workflow)
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("ARG TRAFFIC_FIX_DEFAULT=true", dockerfile)
+        self.assertIn("ENV ACEVO_TRAFFIC_CRASH_FIX=${TRAFFIC_FIX_DEFAULT}", dockerfile)
+
     def test_compose_files_keep_the_simple_latest_default(self):
         expected = "image: zino1337/acevo-server:latest"
         for name in ("docker-compose.yml", "docker-compose-race.yml", "docker-compose.winvol.yml"):
