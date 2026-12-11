@@ -397,7 +397,9 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 
 ## Tracks
 
-Up to 24 drivers can explore the Eifel together on `Eifel_Freeroam`. Join the server from the multiplayer browser’s **Free Roam** tab.
+AC EVO 0.10.1 supports an experimental maximum of 500 slots on `Eifel_Freeroam`. Set `SERVER_MAX_PLAYERS=250` for a 250-slot session. The dashboard and launcher follow the installed Free Roam event capacity. The 0.10.0 catalog allows 24. Join from the multiplayer browser’s **Free Roam** tab.
+
+The `1.3.3-staging-stock.1` test image defaults to `ACEVO_TRAFFIC_CRASH_FIX=false` and runs the Steam executable. Use the same slot count and traffic settings on both servers when comparing the stock and patched builds.
 
 Use these underscore tokens for the environment variable `EVENT_TRACK`.
 All 35 Race Weekend layouts in build 27201407 support rolling starts.

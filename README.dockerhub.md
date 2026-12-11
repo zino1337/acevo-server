@@ -16,7 +16,7 @@ Full README: https://github.com/zino1337/acevo-server
 
 ## Features
 
-- **Eifel Free Roam**
+- **Eifel Free Roam** with up to 500 experimental slots on AC EVO 0.10.1 (`SERVER_MAX_PLAYERS`)
 - Web dashboard to configure and control the server, including a live driver overview
 - Live Practice leaderboard with optional Discord track record announcements
 - Mod support

@@ -5,7 +5,7 @@
       "layout": "Freeroam",
       "event_name": "Freeroam",
       "track_length": 0,
-      "max_pit_slot": 24,
+      "max_pit_slot": 500,
       "spawns": [
         {
           "name": "Touristenfahrten",
