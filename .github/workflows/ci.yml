@@ -133,8 +133,8 @@ jobs:
             v*-staging-stock.*)
               release_version="$(tr -d '[:space:]' < VERSION)"
               tag_prefix="v${release_version}-staging-stock."
-              [[ "${GITHUB_REF_TYPE}" == tag && "${GITHUB_REF_NAME}" == "${tag_prefix}"* &&
-                 "${GITHUB_REF_NAME#"${tag_prefix}"}" =~ ^[1-9][0-9]*$ ]] || exit 1
+              [[ "${GITHUB_REF_TYPE}" == tag && "${GITHUB_REF_NAME}" == "${tag_prefix}"* ]] || exit 1
+              [[ "${GITHUB_REF_NAME#"${tag_prefix}"}" =~ ^[1-9][0-9]*$ ]] || exit 1
               tags="${DOCKER_IMAGE_NAME}:${GITHUB_REF_NAME#v}"
               traffic_fix=false
               ;;
