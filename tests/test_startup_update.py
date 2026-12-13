@@ -76,7 +76,8 @@ start_xvfb() {
     if [[ "$attempt" == "$long_run" ]]; then SERVER_STABLE_RUN_SECONDS=0; fi
 }
 cleanup_runtime() { echo cleanup; attempt=$((attempt + 1)); }
-run_gracefully() { echo launch; return "${outcomes[attempt]:-99}"; }
+select_dedicated_exe() { echo verify >&2; echo /test/patched.exe; }
+run_gracefully() { [[ "$4" == "./patched.exe" ]] || return 98; echo launch; return "${outcomes[attempt]:-99}"; }
 start_xvfb
 run_dedicated_server . test.exe
 """
@@ -100,6 +101,7 @@ run_dedicated_server . test.exe
                 )
                 self.assertEqual(result.returncode, expected_exit, result.stderr)
                 self.assertEqual(result.stdout.splitlines().count("launch"), launches)
+                self.assertEqual(result.stderr.splitlines().count("verify"), launches)
                 self.assertEqual(result.stdout.splitlines().count("cleanup"), launches - 1)
 
     def test_auto_update_true_runs_update_before_dashboard(self):

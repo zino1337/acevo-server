@@ -5,10 +5,9 @@ constructor leaves both fields uninitialized. A car that plans a lane change whi
 is being spawned therefore uses leftover memory as the last index, walks past the end
 of its path and the process dies with an unhandled std::out_of_range.
 
-The installed executable is never modified. A patched copy is written next to it, and
-only when the installed file is byte-identical to a build listed in BUILDS. Any other
-build runs unchanged. The path of the executable to start is printed to stdout,
-messages go to stderr.
+Keep the Steam executable intact. Every launch requires an approved input hash and
+a verified patched copy. A new Steam build must be reviewed and tested before it
+can run. Only a successful verification prints a path to stdout.
 """
 
 import hashlib
@@ -33,27 +32,52 @@ class Build(NamedTuple):
 
 PATCHED_NAME = "AssettoCorsaEVOServer.issue15.exe"
 
+
+def traffic_edits(
+    *, constructor: int, trim: int, lane_change: int, original_call: str, removal: int
+) -> tuple[Edit, ...]:
+    # These two builds have the same object layout and branch destinations
+    # relative to each edit. Review both before adding another build.
+    return (
+        # Clear the reserved index range together with its neighbours.
+        Edit(
+            constructor,
+            bytes.fromhex("4889bb780100004889bb800100004889bb880100004088bba8010000"),
+            bytes.fromhex("c5f9efc0c5fe7f8378010000c5fe7f839c010000c5f8770f1f440000"),
+        ),
+        # Leave the "nothing reserved" marker alone when trimming the path.
+        Edit(
+            trim,
+            bytes.fromhex("3df40100000f8ee4000000488d8ba08c0000483bd90f84bc000000"),
+            bytes.fromhex("8d880bfeffff81f9ffffff000f87dd000000488d8ba08c00006690"),
+        ),
+        # Stop at the end of the path during a lane change or car removal.
+        Edit(lane_change, bytes.fromhex(original_call), bytes.fromhex("93e92efeffff")),
+        Edit(removal, bytes.fromhex("764b"), bytes.fromhex("762f")),
+    )
+
+
 BUILDS = {
     "e9140b4beedd9353bbe9550041d486e9c3cef1002ee1766f08801b374c7a4390": Build(
         name="0.10.0+release.105",
         patched_sha256="24d839534629cd58a7922c4fec804d3d6aca90d6a61abf5692be9cbf64d07db7",
-        edits=(
-            # Constructor: clear the reserved index range together with its neighbours.
-            Edit(
-                0xC6B42F,
-                bytes.fromhex("4889bb780100004889bb800100004889bb880100004088bba8010000"),
-                bytes.fromhex("c5f9efc0c5fe7f8378010000c5fe7f839c010000c5f8770f1f440000"),
-            ),
-            # Path trimming: leave the "nothing reserved" marker alone. Subtracting 500
-            # from it would wrap around to a huge last index.
-            Edit(
-                0xC8E9C2,
-                bytes.fromhex("3df40100000f8ee4000000488d8ba08c0000483bd90f84bc000000"),
-                bytes.fromhex("8d880bfeffff81f9ffffff000f87dd000000488d8ba08c00006690"),
-            ),
-            # Lane change and car removal: stop at the end of the path instead of throwing.
-            Edit(0xCAD1F2, bytes.fromhex("e80bff42ff90"), bytes.fromhex("93e92efeffff")),
-            Edit(0xCA844B, bytes.fromhex("764b"), bytes.fromhex("762f")),
+        edits=traffic_edits(
+            constructor=0xC6B42F,
+            trim=0xC8E9C2,
+            lane_change=0xCAD1F2,
+            original_call="e80bff42ff90",
+            removal=0xCA844B,
+        ),
+    ),
+    "5b6a347b257bd45d743629e1eefcf7431fa594f48cc3585228fa8e80f7b82c56": Build(
+        name="0.10.1+release.112",
+        patched_sha256="be31b0ea3ec8c1f06eddc9fdfcd07aec9943827dbee73dbbb0645716d3f0fab0",
+        edits=traffic_edits(
+            constructor=0xC78D3F,
+            trim=0xC9C2D2,
+            lane_change=0xCBAB12,
+            original_call="e8632b42ff90",
+            removal=0xCB5D6B,
         ),
     ),
 }
@@ -77,12 +101,11 @@ def prepare(executable: Path, builds: dict[str, Build] = BUILDS) -> tuple[Path, 
     """Return the executable to start and a message for the log."""
     target = executable.with_name(PATCHED_NAME)
     data = executable.read_bytes()
-    build = builds.get(sha256(data))
+    digest = sha256(data)
+    build = builds.get(digest)
     if build is None:
-        target.unlink(missing_ok=True)
-        return (
-            executable,
-            "Traffic crash fix: not needed or not available for this server build, starting it unchanged.",
+        raise ValueError(
+            f"unsupported server SHA-256 {digest}. Use an image with a verified patch for this Steam build"
         )
 
     if not target.is_file() or sha256(target.read_bytes()) != build.patched_sha256:
@@ -98,7 +121,9 @@ def prepare(executable: Path, builds: dict[str, Build] = BUILDS) -> tuple[Path, 
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
-    return target, f"Traffic crash fix: active for server build {build.name}."
+        if sha256(target.read_bytes()) != build.patched_sha256:
+            raise ValueError("the saved patched executable failed verification")
+    return target, f"Traffic crash fix: active for server build {build.name}. SHA-256 {build.patched_sha256}"
 
 
 def main() -> int:
@@ -106,8 +131,8 @@ def main() -> int:
     try:
         selected, message = prepare(executable)
     except (OSError, ValueError) as error:
-        selected = executable
-        message = f"WARNING: Traffic crash fix could not be applied ({error}), starting the original server."
+        print(f"ERROR: Traffic crash fix required. Game start blocked: {error}", file=sys.stderr)
+        return 1
     print(message, file=sys.stderr)
     print(selected)
     return 0

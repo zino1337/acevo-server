@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -43,14 +44,44 @@ class ServerPatchTests(unittest.TestCase):
 
         self.assertEqual(self.copy.read_bytes(), PATCHED)
 
-    def test_other_build_runs_unchanged_and_drops_the_old_copy(self):
+    def test_unknown_build_cannot_use_the_original_or_a_previous_copy(self):
         self.executable.write_bytes(b"next release")
         self.copy.write_bytes(PATCHED)
 
-        selected, _ = server_patch.prepare(self.executable, BUILDS)
+        with self.assertRaisesRegex(ValueError, "unsupported server SHA-256"):
+            server_patch.prepare(self.executable, BUILDS)
 
-        self.assertEqual(selected, self.executable)
+        result = subprocess.run(
+            [sys.executable, server_patch.__file__, self.executable], capture_output=True, text=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Game start blocked", result.stderr)
+        self.assertEqual(self.executable.read_bytes(), b"next release")
+
+    def test_wrong_output_digest_cannot_install_a_copy(self):
+        self.executable.write_bytes(ORIGINAL)
+        build = server_patch.Build("test", "0" * 64, EDITS)
+        with self.assertRaisesRegex(ValueError, "unexpected checksum"):
+            server_patch.prepare(self.executable, {server_patch.sha256(ORIGINAL): build})
         self.assertFalse(self.copy.exists())
+        self.assertEqual(self.executable.read_bytes(), ORIGINAL)
+
+    def test_supported_steam_releases_have_verified_copies(self):
+        known = {
+            "e9140b4beedd9353bbe9550041d486e9c3cef1002ee1766f08801b374c7a4390": (
+                "0.10.0+release.105",
+                "24d839534629cd58a7922c4fec804d3d6aca90d6a61abf5692be9cbf64d07db7",
+            ),
+            "5b6a347b257bd45d743629e1eefcf7431fa594f48cc3585228fa8e80f7b82c56": (
+                "0.10.1+release.112",
+                "be31b0ea3ec8c1f06eddc9fdfcd07aec9943827dbee73dbbb0645716d3f0fab0",
+            ),
+        }
+        for digest, expected in known.items():
+            build = server_patch.BUILDS[digest]
+            self.assertEqual((build.name, build.patched_sha256), expected)
+            self.assertEqual(len(build.edits), 4)
 
     def test_unexpected_bytes_are_rejected(self):
         with self.assertRaises(ValueError):
@@ -68,26 +99,53 @@ class ServerPatchTests(unittest.TestCase):
         script = self.executable.with_name("patcher.py")
         script.write_text(patcher)
         command = 'source "$1"; SERVER_PATCHER="$2"; select_dedicated_exe "$3"'
-        result = subprocess.run(
+        return subprocess.run(
             ["bash", "-c", command, "test", str(RUN_SERVER_SCRIPT), str(script), str(self.executable)],
             env=os.environ | {"ACEVO_TRAFFIC_CRASH_FIX": enabled},
             capture_output=True,
             text=True,
-            check=True,
         )
-        return result.stdout.strip()
 
     def test_start_script_uses_the_selected_executable(self):
         self.copy.write_bytes(PATCHED)
         chosen = f"print({str(self.copy)!r})"
 
-        self.assertEqual(self.select(chosen), str(self.copy))
-        self.assertEqual(self.select(chosen, enabled="false"), str(self.executable))
+        result = self.select(chosen)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.copy))
+        disabled = self.select(chosen, enabled="false")
+        self.assertNotEqual(disabled.returncode, 0)
+        self.assertEqual(disabled.stdout, "")
+        self.assertIn("required", disabled.stderr)
 
-    def test_start_script_falls_back_to_the_installed_executable(self):
-        for patcher in ("raise SystemExit(1)", "print('/missing.exe')", ""):
+    def test_start_script_blocks_missing_invalid_and_failed_patch_results(self):
+        chosen = f"print({str(self.copy)!r})"
+        for patcher in ("raise SystemExit(1)", "print('/missing.exe')", "", f"print({str(self.executable)!r})", chosen):
             with self.subTest(patcher=patcher):
-                self.assertEqual(self.select(patcher), str(self.executable))
+                result = self.select(patcher)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+        self.copy.write_bytes(PATCHED)
+        self.assertNotEqual(self.select(chosen + "\nraise SystemExit(1)").returncode, 0)
+
+    def test_recovery_stops_when_verification_fails_on_retry(self):
+        supervisor = """
+source "$1"
+SERVER_PAYLOAD=test SEASON_PAYLOAD=test SERVER_RETRY_DELAY_SECONDS=0
+EXTRA_ARGS=()
+select_dedicated_exe() { [[ "$retry" == 0 ]] || return 1; echo /test/patched.exe; }
+run_gracefully() { echo launch; return 3; }
+cleanup_runtime() { retry=1; }
+start_xvfb() { :; }
+retry=0
+set +e
+run_dedicated_server . test.exe
+"""
+        result = subprocess.run(
+            ["bash", "-c", supervisor, "test", str(RUN_SERVER_SCRIPT)], capture_output=True, text=True, timeout=5
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.splitlines().count("launch"), 1)
 
 
 if __name__ == "__main__":
