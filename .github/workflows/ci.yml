@@ -120,8 +120,8 @@ jobs:
               release_version="$(tr -d '[:space:]' < VERSION)"
               tags="${DOCKER_IMAGE_NAME}:latest
           ${DOCKER_IMAGE_NAME}:${release_version}"
-              if [[ "${release_version}" == "1.3.2" ]]; then
-                echo "promote_rc=true" >> "${GITHUB_OUTPUT}"
+              if [[ "${release_version}" == "1.3.3" ]]; then
+                echo "promote_staging=true" >> "${GITHUB_OUTPUT}"
               fi
               ;;
             staging)
@@ -147,34 +147,35 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Promote the tested 1.3.2 image
-        if: steps.docker-image-tags.outputs.promote_rc == 'true'
+      - name: Promote the tested 1.3.3 image
+        if: steps.docker-image-tags.outputs.promote_staging == 'true'
         shell: bash
         env:
-          SOURCE_DIGEST: sha256:76cf405db2fe09bbe832b65c3ad069f40e9106e9d313e70cde49ee5aa2308b68
-          PREVIOUS_DIGEST: sha256:a4461c08479316105332b3a1a6fbd16861aa6dcf3c9d40687bfe2b1a0a01d89d
+          # Staging commit 1a31776, verified on Fleet with AC EVO 0.10.1.
+          SOURCE_DIGEST: sha256:2e47b96a4dfd877de6e39b3f0cfe159a8b22ab28697a59a5d0ac6a08f0c97edc
+          PREVIOUS_DIGEST: sha256:76cf405db2fe09bbe832b65c3ad069f40e9106e9d313e70cde49ee5aa2308b68
         run: |
           tag_digest() {
             docker buildx imagetools inspect "${DOCKER_IMAGE_NAME}:$1" | awk '/^Digest:/ {print $2}'
           }
           tag_api="https://hub.docker.com/v2/repositories/${DOCKER_IMAGE_NAME}/tags"
-          curl -fsS --retry 3 "${tag_api}/1.3.2-rc.1" | jq -e --arg digest "${SOURCE_DIGEST}" '.digest == $digest'
+          curl -fsS --retry 3 "${tag_api}/staging" | jq -e --arg digest "${SOURCE_DIGEST}" '.digest == $digest'
           current_latest="$(tag_digest latest)"
           if [[ "${current_latest}" != "${PREVIOUS_DIGEST}" && "${current_latest}" != "${SOURCE_DIGEST}" ]]; then
             echo "The latest tag has moved to another release."
             exit 1
           fi
-          status="$(curl -sS --retry 3 -o stable-tag.json -w '%{http_code}' "${tag_api}/1.3.2")"
+          status="$(curl -sS --retry 3 -o stable-tag.json -w '%{http_code}' "${tag_api}/1.3.3")"
           case "${status}" in
             200) jq -e --arg digest "${SOURCE_DIGEST}" '.digest == $digest' stable-tag.json ;;
             404)
               docker buildx imagetools create --prefer-index=false \
-                --tag "${DOCKER_IMAGE_NAME}:1.3.2" "${DOCKER_IMAGE_NAME}@${SOURCE_DIGEST}"
+                --tag "${DOCKER_IMAGE_NAME}:1.3.3" "${DOCKER_IMAGE_NAME}@${SOURCE_DIGEST}"
               ;;
             *) echo "Could not verify the stable tag (HTTP ${status})."; exit 1 ;;
           esac
 
-          test "$(tag_digest 1.3.2)" = "${SOURCE_DIGEST}"
+          test "$(tag_digest 1.3.3)" = "${SOURCE_DIGEST}"
           if [[ "${current_latest}" != "${SOURCE_DIGEST}" ]]; then
             docker buildx imagetools create --prefer-index=false \
               --tag "${DOCKER_IMAGE_NAME}:latest" "${DOCKER_IMAGE_NAME}@${SOURCE_DIGEST}"
@@ -182,7 +183,7 @@ jobs:
           test "$(tag_digest latest)" = "${SOURCE_DIGEST}"
 
       - name: Build and push Docker image
-        if: steps.docker-image-tags.outputs.promote_rc != 'true'
+        if: steps.docker-image-tags.outputs.promote_staging != 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
