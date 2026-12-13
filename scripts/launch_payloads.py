@@ -176,7 +176,7 @@ RUNTIME_KEYS = {
     ],
     "external_runtime_env": {
         "ACEVO_FORCE_SOFTWARE_RENDERING": {"default": "true", "note": "used by start.sh Proton rendering mode"},
-        "ACEVO_TRAFFIC_CRASH_FIX": {"default": "true", "note": "used by run_server.sh to select the executable"},
+        "ACEVO_TRAFFIC_CRASH_FIX": {"default": "true", "note": "required for every server launch and recovery"},
     },
 }
 

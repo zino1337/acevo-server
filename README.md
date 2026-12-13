@@ -144,7 +144,7 @@ Set or adjust in `.env` or in the docker compose file.
 | Name                                             | Default                        | Type    | Description                                                                                                                                         |
 | ------------------------------------------------ | ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ACEVO_FORCE_SOFTWARE_RENDERING`                 | `true`                         | boolean | Forces Proton/WineD3D and Mesa llvmpipe software rendering for broad no-GPU host compatibility.                                                     |
-| `ACEVO_TRAFFIC_CRASH_FIX`                        | `true`                         | boolean | Starts a patched copy of server 0.10.0+release.105 that avoids the AI traffic crash (exit code 3).                                                  |
+| `ACEVO_TRAFFIC_CRASH_FIX`                        | `true`                         | boolean | Required. Setting this to false blocks game startup. See [AI traffic fix](#ai-traffic-fix).                                                         |
 | `AUTO_START_SERVER`                              | `true`                         | boolean | Start the AC EVO server automatically when the container starts (the dashboard can stop/restart it).                                                |
 | `AUTO_UPDATE`                                    | `true`                         | boolean | Updates the dedicated server once when the container starts; dashboard server restarts skip the update.                                             |
 | `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                                                     |
@@ -395,11 +395,17 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 | `Volkswagen_Golf_8_GTI`                                       | Volkswagen Golf 8 GTI - Clubsport                               | 10.6  |
 | `Volkswagen_Golf_8_R`                                         | Volkswagen Golf 8 R - Standard                                  | 9.8   |
 
+## AI traffic fix
+
+The server runs a patched copy of the Steam executable to work around [AI traffic crashes](https://github.com/zino1337/acevo-server/issues/15). The original stays intact. The image verifies both files by SHA-256 on every start and automatic retry. Supported builds are `0.10.0+release.105` and `0.10.1+release.112`.
+
+An unrecognized Steam update or a failed check blocks game startup. The dashboard stays available. To keep a working installation while waiting for an updated image, set `AUTO_UPDATE=false` **before** restarting the container and avoid manual Steam updates. If Steam has already updated, use an image that supports the new build or restore a matching backup.
+
+For every future release, review the patch against the new Steam executable, register both hashes in `scripts/server_patch.py`, test native startup and verify the patched process on a test server before rollout. Never launch the original as a fallback.
+
 ## Tracks
 
 AC EVO 0.10.1 supports an experimental maximum of 500 slots on `Eifel_Freeroam`. Set `SERVER_MAX_PLAYERS=250` for a 250-slot session. The dashboard and launcher follow the installed Free Roam event capacity. The 0.10.0 catalog allows 24. Join from the multiplayer browser’s **Free Roam** tab.
-
-The `1.3.3-staging-stock.2` test image defaults to `ACEVO_TRAFFIC_CRASH_FIX=false` and runs the Steam executable. Use the same slot count and traffic settings on both servers when comparing the stock and patched builds.
 
 Use these underscore tokens for the environment variable `EVENT_TRACK`.
 All 35 Race Weekend layouts in build 27201407 support rolling starts.

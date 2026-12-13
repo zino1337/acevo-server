@@ -8,7 +8,6 @@ set -euo pipefail
 APP_ID=4564210
 SERVER_INSTALL_DIR=/data/server
 DEDICATED_EXE_NAME=AssettoCorsaEVOServer.exe
-LAUNCHER_EXE_NAME=ServerLauncher.exe
 PROTON_BIN=/usr/local/bin/proton
 WINE_SERVER_BIN=/usr/local/bin/files/bin/wineserver
 XVFB_BIN=/usr/bin/Xvfb
@@ -251,18 +250,19 @@ prepare_wine_prefix() {
   echo "Wine prefix ready: $(< "${version_file}") (previous: ${previous_version})"
 }
 
-# Prints the executable to start: a patched copy for server builds with the known
-# AI traffic crash, otherwise the installed one.
+# A failed check must also block automatic recovery after a crash.
 select_dedicated_exe() {
   local installed="$1" selected=""
-  if is_true "${ACEVO_TRAFFIC_CRASH_FIX}"; then
-    selected="$(python3 "${SERVER_PATCHER}" "${installed}")" || selected=""
-  else
-    echo "Traffic crash fix: disabled by ACEVO_TRAFFIC_CRASH_FIX." >&2
+  if ! is_true "${ACEVO_TRAFFIC_CRASH_FIX}"; then
+    echo "ERROR: Traffic crash fix required. Remove ACEVO_TRAFFIC_CRASH_FIX=false before starting." >&2
+    return 1
   fi
-  if [[ -z "${selected}" || ! -f "${selected}" ]]; then
-    selected="${installed}"
+  selected="$(python3 "${SERVER_PATCHER}" "${installed}")" || return 1
+  if [[ "${selected}" != "${installed%/*}/AssettoCorsaEVOServer.issue15.exe" || ! -f "${selected}" || "${selected}" -ef "${installed}" ]]; then
+    echo "ERROR: Traffic crash fix did not return a separate patched executable." >&2
+    return 1
   fi
+  chmod +x "${selected}" || return 1
   printf '%s\n' "${selected}"
 }
 
@@ -280,16 +280,18 @@ print_crash_hint() {
 run_dedicated_server() {
   local dedicated_dir="$1"
   local dedicated_name="$2"
-  local dedicated_file="${3:-$2}"
+  local dedicated_file
   local started_at runtime_seconds dedicated_exit consecutive_failures=0
 
   while true; do
+    dedicated_file="$(select_dedicated_exe "${dedicated_dir}/${dedicated_name}")" || return 1
+    echo "Starting dedicated server with Proton + Xvfb (${XVFB_DISPLAY}): ${dedicated_file}"
     started_at=${SECONDS}
     dedicated_exit=0
     (
       cd "${dedicated_dir}" || exit 1
       run_gracefully "${dedicated_name}" \
-        "${PROTON_BIN}" runinprefix "./${dedicated_file}" \
+        "${PROTON_BIN}" runinprefix "./${dedicated_file##*/}" \
         -log_debug=gameplay "${EXTRA_ARGS[@]}" \
         -serverconfig "${SERVER_PAYLOAD}" \
         -seasondefinition "${SEASON_PAYLOAD}"
@@ -366,12 +368,8 @@ prepare_wine_prefix
 DEDICATED_EXE_PATH="$(find "${SERVER_INSTALL_DIR}" -type f -name "${DEDICATED_EXE_NAME}" | head -n 1 || true)"
 if [[ -n "${DEDICATED_EXE_PATH}" ]]; then
   DEDICATED_EXE_DIR="$(dirname "${DEDICATED_EXE_PATH}")"
-  DEDICATED_EXE_PATH="$(select_dedicated_exe "${DEDICATED_EXE_PATH}")"
-  chmod +x "${DEDICATED_EXE_PATH}"
-  echo "Starting dedicated server with Proton + Xvfb (${XVFB_DISPLAY}): ${DEDICATED_EXE_PATH}"
-
   set +e
-  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}" "${DEDICATED_EXE_PATH##*/}"
+  run_dedicated_server "${DEDICATED_EXE_DIR}" "${DEDICATED_EXE_NAME}"
   dedicated_exit=$?
   set -e
 
@@ -379,25 +377,5 @@ if [[ -n "${DEDICATED_EXE_PATH}" ]]; then
   exit "${dedicated_exit}"
 fi
 
-LAUNCHER_EXE_PATH="$(find "${SERVER_INSTALL_DIR}" -type f -name "${LAUNCHER_EXE_NAME}" | head -n 1 || true)"
-if [[ -n "${LAUNCHER_EXE_PATH}" ]]; then
-  LAUNCHER_EXE_DIR="$(dirname "${LAUNCHER_EXE_PATH}")"
-  chmod +x "${LAUNCHER_EXE_PATH}"
-  echo "WARNING: '${DEDICATED_EXE_NAME}' not found. Falling back to '${LAUNCHER_EXE_NAME}'." >&2
-  echo "Starting launcher with Proton: ${LAUNCHER_EXE_PATH}"
-
-  set +e
-  (
-    cd "${LAUNCHER_EXE_DIR}"
-    run_gracefully "ServerLauncher.exe" \
-      "${PROTON_BIN}" runinprefix "./${LAUNCHER_EXE_NAME}"
-  )
-  launcher_exit=$?
-  set -e
-
-  print_crash_hint "${launcher_exit}" "ServerLauncher.exe"
-  exit "${launcher_exit}"
-fi
-
-echo "ERROR: Could not find '${DEDICATED_EXE_NAME}' or '${LAUNCHER_EXE_NAME}' in '${SERVER_INSTALL_DIR}'." >&2
+echo "ERROR: Cannot verify the traffic crash fix. Missing '${DEDICATED_EXE_NAME}' in '${SERVER_INSTALL_DIR}'." >&2
 exit 1
