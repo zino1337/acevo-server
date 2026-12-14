@@ -10,6 +10,8 @@ import {
   formatLapDelta,
   formatLapTime,
   formatSessionTime,
+  GAME_PORT_NOTE_PARTS,
+  gamePorts,
   liveCarDisplayName,
   matchesCarSearch,
   matchesCategoryFilters,
@@ -24,6 +26,19 @@ import {
   trackIdentity,
   uploadPercent,
 } from "../dashboard/static/dashboard_logic.mjs";
+
+test("a loaded profile keeps the effective game ports and its other server settings", () => {
+  const effective = gamePorts({ server: { tcp_port: 30013, udp_port: 30013, server_name: "Current" } });
+  const profile = { tcp_port: 9701, udp_port: 9701, http_port: 8081, server_name: "Other host" };
+  const loaded = { ...profile, ...effective };
+  assert.deepEqual(loaded, { tcp_port: 30013, udp_port: 30013, http_port: 8081, server_name: "Other host" });
+  assert.deepEqual(gamePorts(null), {});
+  assert.equal(
+    GAME_PORT_NOTE_PARTS.join(""),
+    "To change the game port, set SERVER_TCP_PORT and SERVER_UDP_PORT to the same number in your server environment. " +
+      "Make sure the port is open for both TCP and UDP.",
+  );
+});
 
 test("session intervals round-trip as whole seconds, including sub-minute waits", () => {
   for (const [seconds, minutes] of [

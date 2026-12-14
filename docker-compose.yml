@@ -12,6 +12,9 @@ services:
       - ./volumes/steam:/root/.local/share/Steam
     env_file:
       - .env
+    environment:
+      - SERVER_TCP_PORT=${SERVER_TCP_PORT:-9700}
+      - SERVER_UDP_PORT=${SERVER_UDP_PORT:-9700}
     ports:
       - "${SERVER_TCP_PORT:-9700}:${SERVER_TCP_PORT:-9700}/tcp"
       - "${SERVER_UDP_PORT:-9700}:${SERVER_UDP_PORT:-9700}/udp"

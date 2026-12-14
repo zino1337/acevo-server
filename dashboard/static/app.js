@@ -13,6 +13,8 @@ import {
   formatLapDelta,
   formatLapTime,
   formatSessionTime,
+  GAME_PORT_NOTE_PARTS,
+  gamePorts,
   liveCarDisplayName,
   matchesCarSearch,
   matchesCategoryFilters,
@@ -68,6 +70,7 @@ let activeView = "config";
 let sessionTimeFormat = "sec";
 let lastPreview = null;
 let activeConfigPath = "";
+let effectivePorts = {};
 let configSource = "env";
 let configSourceWarning = "";
 let configSourceSwitchAvailable = false;
@@ -194,6 +197,26 @@ function textField({ label, value, type = "text", oninput, onchange, suffix, min
 
 function numberField(opts) {
   return textField({ ...opts, type: "number" });
+}
+
+function gamePortField(label, value) {
+  const field = textField({ label, value });
+  field.readOnly = true;
+  return field;
+}
+
+function gamePortNote() {
+  const note = document.createElement("p");
+  note.className = "field-note full";
+  note.append(
+    ...GAME_PORT_NOTE_PARTS.map((part, index) => {
+      if (index % 2 === 0) return part;
+      const code = document.createElement("code");
+      code.textContent = part;
+      return code;
+    }),
+  );
+  return note;
 }
 
 function sessionTimeField({ label, value, min = 0, max, disabled, oninput, onchange }) {
@@ -433,8 +456,9 @@ function renderServer() {
   const pit = trackPit(state.event.track);
   grid.append(
     full(textField({ label: "Server Name", value: s.server_name, oninput: (v) => set(s, "server_name", v) })),
-    numberField({ label: "TCP Port", value: s.tcp_port, min: 1, max: 65535, oninput: (v) => set(s, "tcp_port", +v) }),
-    numberField({ label: "UDP Port", value: s.udp_port, min: 1, max: 65535, oninput: (v) => set(s, "udp_port", +v) }),
+    gamePortField("TCP Port", s.tcp_port),
+    gamePortField("UDP Port", s.udp_port),
+    gamePortNote(),
     numberField({
       label: "HTTP Port",
       value: s.http_port,
@@ -1295,7 +1319,7 @@ function buildForm() {
 
 function loadForm(saved) {
   const d = META.defaults;
-  state.server = { ...d.server, ...(saved?.server || {}) };
+  state.server = { ...d.server, ...(saved?.server || {}), ...effectivePorts };
   state.event = { show_only_selected: false, ...d.event, ...(saved?.event || {}) };
   state.sessions = {
     practice: { ...d.sessions.practice, ...(saved?.sessions?.practice || {}) },
@@ -1855,6 +1879,7 @@ async function reloadEffectiveConfig() {
   const cfg = await api.get("/api/config");
   clearCarWorkspace();
   activeConfigPath = cfg.config_path || "";
+  effectivePorts = gamePorts(cfg.form);
   loadForm(cfg.form);
   persistCarWorkspace();
   byId("config-path").textContent = cfg.config_path || "—";
@@ -2384,6 +2409,7 @@ async function init() {
     /* no saved config yet */
   }
   activeConfigPath = cfg.config_path || "";
+  effectivePorts = gamePorts(cfg.form);
   loadForm(cfg.form);
   byId("config-path").textContent = cfg.config_path || "—";
   updateConfigSource(cfg);

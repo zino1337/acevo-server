@@ -764,6 +764,17 @@ class FrontendStaticTests(unittest.TestCase):
         self.assertIn('api.post("/api/server/apply", { form })', source)
         self.assertNotIn("const saved = await doSave();", source)
 
+    def test_game_ports_are_read_only_and_survive_profile_loads(self):
+        source = (Path(__file__).parents[1] / "dashboard" / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('gamePortField("TCP Port", s.tcp_port)', source)
+        self.assertIn('gamePortField("UDP Port", s.udp_port)', source)
+        self.assertIn("field.readOnly = true;", source)
+        self.assertIn("gamePortNote(),", source)
+        self.assertNotIn('set(s, "tcp_port"', source)
+        self.assertNotIn('set(s, "udp_port"', source)
+        self.assertIn("...(saved?.server || {}), ...effectivePorts };", source)
+        self.assertEqual(source.count("effectivePorts = gamePorts(cfg.form);"), 2)
+
     def test_cars_bulk_selection_uses_master_checkbox_only(self):
         source = (Path(__file__).parents[1] / "dashboard" / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("Select all shown", source)

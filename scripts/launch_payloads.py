@@ -28,6 +28,8 @@ FALSE_VALUES = {"0", "false", "no", "n", "off"}
 DEFAULT_SERVER_LAUNCHER_JSON = "/data/server_launcher.json"
 CONFIG_STATE_FILENAME = "dashboard_config_state.json"
 CONFIG_PRIORITIES = {"env", "dashboard"}
+# The host publishes these ports, so a set environment value wins over saved files under every priority.
+DEPLOYMENT_PORT_KEYS = {"SERVER_TCP_PORT", "SERVER_UDP_PORT"}
 CAR_FILTER_KEYS = {
     "EVENT_CARS",
     "EVENT_CAR_CATEGORY",
@@ -881,6 +883,8 @@ class EnvState:
         self.resolved[key] = {"value": value, "source": source, "note": note}
 
     def source_for(self, key: str) -> str:
+        if key in DEPLOYMENT_PORT_KEYS and key in self.env:
+            return "env"
         if self.priority == "dashboard" and self.launcher.loaded and key in CAR_FILTER_KEYS:
             return "json" if key == "EVENT_CARS" and key in self.json_values else "default"
         if self.priority == "dashboard" and key in self.json_values:

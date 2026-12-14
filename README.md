@@ -74,6 +74,10 @@ official file for a timed race over 1200 seconds is imported without the Dashboa
 ## Ports
 
 `SERVER_TCP_PORT` and `SERVER_UDP_PORT` can be changed, but both must use the same port value or clients cannot connect.
+When set, they override the ports in `server_launcher.json` and loaded profiles under both priorities, and the Dashboard
+shows them read-only. The supplied Compose files always set both. To keep custom ports from a launcher JSON, set both to
+the same number in `.env` and run `docker compose up -d` with the Compose file you started with. Other deployments keep
+the JSON value for any port variable they leave unset.
 
 | Port   | Protocol | Default | Purpose              |
 | ------ | -------- | ------- | -------------------- |

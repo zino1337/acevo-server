@@ -723,6 +723,38 @@ class LaunchPayloadTests(unittest.TestCase):
         self.assertEqual(resolved(report, "EVENT_CARS")["source"], "json")
         self.assertEqual(resolved(report, "EVENT_CAR_CATEGORY")["source"], "unresolved")
 
+    def test_deployment_ports_override_saved_ports_under_both_priorities(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_launcher_json(Path(tmp), launcher_document())
+            env = {"SERVER_LAUNCHER_JSON": str(path), "SERVER_TCP_PORT": "30013", "SERVER_UDP_PORT": "30013"}
+            for priority in ("env", "dashboard"):
+                with self.subTest(priority=priority):
+                    server_doc, _season_doc, _warnings, report = launch_payloads.build_documents_with_report(
+                        env, config_priority=priority
+                    )
+                    self.assertEqual(report["config_priority"], priority)
+                    for field in (
+                        "server_tcp_listener_port",
+                        "server_udp_listener_port",
+                        "server_tcp_internal_port",
+                        "server_udp_internal_port",
+                    ):
+                        self.assertEqual(server_doc[field], 30013)
+                    self.assertEqual(resolved(report, "SERVER_TCP_PORT")["source"], "env")
+                    self.assertEqual(resolved(report, "SERVER_UDP_PORT")["source"], "env")
+
+    def test_saved_ports_apply_without_deployment_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_launcher_json(Path(tmp), launcher_document())
+            for priority in ("env", "dashboard"):
+                with self.subTest(priority=priority):
+                    server_doc, _season_doc, _warnings, report = launch_payloads.build_documents_with_report(
+                        {"SERVER_LAUNCHER_JSON": str(path)}, config_priority=priority
+                    )
+                    self.assertEqual(server_doc["server_tcp_listener_port"], 9701)
+                    self.assertEqual(server_doc["server_udp_listener_port"], 9701)
+                    self.assertEqual(resolved(report, "SERVER_TCP_PORT")["source"], "json")
+
     def test_saved_priority_marker_controls_default_precedence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

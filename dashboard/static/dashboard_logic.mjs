@@ -1,5 +1,19 @@
 export const trackIdentity = (token) => (token || "").split("|").slice(0, 2).join("|");
 
+export const GAME_PORT_NOTE_PARTS = [
+  "To change the game port, set ",
+  "SERVER_TCP_PORT",
+  " and ",
+  "SERVER_UDP_PORT",
+  " to the same number in your server environment. Make sure the port is open for both TCP and UDP.",
+];
+
+// The server environment decides the game ports; loading a profile must not change them.
+export function gamePorts(form) {
+  const server = form?.server;
+  return server ? { tcp_port: server.tcp_port, udp_port: server.udp_port } : {};
+}
+
 export function formatSessionTime(seconds, format) {
   if (format === "sec") return String(seconds);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

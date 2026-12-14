@@ -1653,6 +1653,11 @@ md-outlined-select {
 #server-fields > .switch-row {
   grid-column: auto;
 }
+.field-note {
+  margin: -4px 0 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.85rem;
+}
 .session-clock {
   margin: 0;
   padding: 0;

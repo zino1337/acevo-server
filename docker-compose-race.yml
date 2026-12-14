@@ -13,6 +13,8 @@ services:
     env_file:
       - .env
     environment:
+      - SERVER_TCP_PORT=${SERVER_TCP_PORT:-9700}
+      - SERVER_UDP_PORT=${SERVER_UDP_PORT:-9700}
       - EVENT_TYPE=Race_Weekend
       - EVENT_TRACK=Brands_Hatch_GP
       - PRACTICE_DURATION_MINUTES=0
