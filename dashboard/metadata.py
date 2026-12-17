@@ -201,7 +201,7 @@ def _defaults(cfg: dict) -> dict:
             "show_only_selected": False,
         },
         "sessions": {
-            "freeroam": dict(lp.FREEROAM_DEFAULTS),
+            "freeroam": dict(cfg["freeroam_defaults"]),
             "practice": _session_defaults(cfg, "practice"),
             "qualify": _session_defaults(cfg, "qualify"),
             "warmup": _session_defaults(cfg, "warmup"),
@@ -220,6 +220,7 @@ def build_metadata() -> dict:
         "pi_min": min(pis) if pis else 0.0,
         "pi_max": max(pis) if pis else 100.0,
         "tracks": {name: [_track_entry(t) for t in tracks] for name, tracks in cfg["event_catalogs"].items()},
+        "random_spawn": lp.RANDOM_SPAWN if cfg["freeroam_defaults"]["spawn"] == lp.RANDOM_SPAWN else None,
         "enums": {key: _enum_options(key) for key in _ENUM_OPTIONS},
         "categories": _categories(),
         "defaults": _defaults(cfg),

@@ -77,11 +77,24 @@ class ServerPatchTests(unittest.TestCase):
                 "0.10.1+release.112",
                 "be31b0ea3ec8c1f06eddc9fdfcd07aec9943827dbee73dbbb0645716d3f0fab0",
             ),
+            "32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372": (
+                "0.10.2+release.122",
+                "acc7c0cac59ae01a8c1a0bfbe3b81724f6677ef49e65b20708dd473ed7b81d52",
+            ),
         }
+        self.assertEqual(known.keys(), server_patch.BUILDS.keys())
         for digest, expected in known.items():
             build = server_patch.BUILDS[digest]
             self.assertEqual((build.name, build.patched_sha256), expected)
             self.assertEqual(len(build.edits), 4)
+
+    def test_release_122_branches_rejoin_the_reviewed_cleanup_paths(self):
+        build = server_patch.BUILDS["32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372"]
+        constructor, trim, lane, removal = build.edits
+        self.assertEqual(constructor.offset + len(constructor.patched), 0xC8C3EB)
+        self.assertEqual(trim.offset + 18 + int.from_bytes(trim.patched[14:18], "little", signed=True), 0xCAF751)
+        self.assertEqual(lane.offset + 6 + int.from_bytes(lane.patched[2:], "little", signed=True), 0xCCDAE6)
+        self.assertEqual(removal.offset + 2 + int.from_bytes(removal.patched[1:], "little", signed=True), 0xCC907C)
 
     def test_unexpected_bytes_are_rejected(self):
         with self.assertRaises(ValueError):

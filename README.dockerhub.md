@@ -16,7 +16,8 @@ Full README: https://github.com/zino1337/acevo-server
 
 ## Features
 
-- **Eifel Free Roam** with up to 500 experimental slots on AC EVO 0.10.1 (`SERVER_MAX_PLAYERS`)
+- **Eifel Free Roam** with up to 500 experimental slots on AC EVO 0.10.1 and 0.10.2 (`SERVER_MAX_PLAYERS`)
+- **Random spawn point** distributes arrivals across Eifel parking areas by default on 0.10.2. Existing named parks remain valid.
 - Web dashboard to configure and control the server, including a live driver overview
 - Live Practice leaderboard with optional Discord track record announcements
 - Mod support
@@ -27,7 +28,7 @@ Full README: https://github.com/zino1337/acevo-server
 - Headless deployment by default - no GPU needed
 - Host user/group mapping for volumes
 
-The image requires a verified [AI traffic fix](https://github.com/zino1337/acevo-server#ai-traffic-fix) for builds `0.10.0+release.105` and `0.10.1+release.112`. Unrecognized Steam builds block game startup. Set `AUTO_UPDATE=false` before restarting the container to retain a working installation until a compatible image is available.
+The image requires a verified [AI traffic fix](https://github.com/zino1337/acevo-server#ai-traffic-fix) for builds `0.10.0+release.105`, `0.10.1+release.112` and `0.10.2+release.122`. Unrecognized Steam builds block game startup. Set `AUTO_UPDATE=false` before restarting the container to retain a working installation until a compatible image is available.
 
 ## Requirements
 
@@ -158,6 +159,7 @@ This section is shortened on Docker Hub. See the full table in the GitHub README
 | `SERVER_RESULTS_PATH`                   | empty                          | Local results save folder.                         |
 | `EVENT_TYPE`                            | `Practice`                     | `Practice`, `Race_Weekend` or `Free_Roam`.         |
 | `EVENT_TRACK`                           | `Nurburgring_Touristenfahrten` | Track token.                                       |
+| `FREEROAM_SPAWN`                        | `Random_spawn_point`           | Random on 0.10.2 or a park name such as `Adenau`.  |
 | `EVENT_CARS`                            | `all`                          | Comma-separated car names/substrings, or `all`.    |
 | `EVENT_CAR_CATEGORY`                    | `all`                          | Car filters such as `Road`, `Track`, or `EV`.      |
 | `EVENT_BAN_CARS`                        | empty                          | Comma-separated car names/substrings to remove.    |

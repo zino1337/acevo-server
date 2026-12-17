@@ -1060,6 +1060,7 @@ function sessionCard(key, title) {
   if (key === "freeroam") {
     const track = trackList().find((t) => t.token === state.event.track) || trackList()[0];
     const spawns = track.spawns.map((p) => ({ label: p.name + " [" + p.max_pit_slot + "]", value: p.name }));
+    if (META.random_spawn) spawns.unshift({ label: META.random_spawn, value: META.random_spawn });
     grid.append(
       sessionClock(s),
       rangeField("Time Multiplier", s, "time_multiplier", 1, 48, "×"),

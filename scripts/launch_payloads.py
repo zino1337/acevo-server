@@ -19,9 +19,10 @@ from functools import lru_cache
 from pathlib import Path
 
 try:
-    from scripts import kspkg
+    from scripts import kspkg, server_patch
 except ImportError:  # Direct ``python scripts/launch_payloads.py`` execution.
     import kspkg
+    import server_patch
 
 TRUE_VALUES = {"1", "true", "yes", "y", "on"}
 FALSE_VALUES = {"0", "false", "no", "n", "off"}
@@ -86,6 +87,7 @@ ASSIST_PREFERENCES = {
     "damage_rate_bypass": ("DamageRateBypass", True),
     "damage_rate": ("DamageRate", 100),
 }
+RANDOM_SPAWN = "Random spawn point"
 FREEROAM_DEFAULTS = {
     "hour": 16,
     "minute": 0,
@@ -822,10 +824,30 @@ def installed_eifel_limit(install_dir: Path, bundled_limit: int) -> int:
     return 24
 
 
+@lru_cache(maxsize=4)
+def _random_spawn_available(executable: Path, version: tuple[int, ...]) -> bool:
+    # Cache only the launcher capability. The patcher always verifies the files again at launch.
+    build = server_patch.BUILDS.get(server_patch.sha256(executable.read_bytes()))
+    return bool(build and build.random_spawn)
+
+
+def freeroam_defaults(install_dir: Path) -> dict:
+    executable = install_dir / "AssettoCorsaEVOServer.exe"
+    try:
+        info = executable.stat()
+        enabled = _random_spawn_available(executable, (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    except FileNotFoundError:
+        enabled = True  # Offline preview uses the current launcher.
+    except OSError:
+        enabled = False
+    return {**FREEROAM_DEFAULTS, "spawn": RANDOM_SPAWN if enabled else FREEROAM_DEFAULTS["spawn"]}
+
+
 def load_config() -> dict:
     """Load static mappings plus the current Steam event limit and car catalogs."""
     cfg = dict(_load_static_config())
     install_dir = Path(os.environ.get("ACEVO_SERVER_INSTALL_DIR", "/data/server"))
+    cfg["freeroam_defaults"] = freeroam_defaults(install_dir)
     eifel = cfg["event_catalogs"]["freeroam"][0]
     limit = installed_eifel_limit(install_dir, eifel["max_pit_slot"])
     if limit != eifel["max_pit_slot"]:
@@ -1442,8 +1464,11 @@ def add_mandatory_pitstop_config(
 
 
 def build_freeroam_config(state: EnvState, cfg: dict, track: dict) -> dict:
-    parks = [p["name"] for p in track["spawns"]]
-    park = state.enum("FREEROAM_SPAWN", normalize_enum_map({p: p for p in parks}), parks[0])
+    parks = {p["name"]: i for i, p in enumerate(track["spawns"])}
+    default = cfg["freeroam_defaults"]["spawn"]
+    if default == RANDOM_SPAWN:
+        parks[RANDOM_SPAWN] = -1
+    park = state.enum("FREEROAM_SPAWN", normalize_enum_map({p: p for p in parks}), default)
     clock = {
         key: state.integer_in_range("FREEROAM_" + key, DEFAULT_SESSION_DATE[key], *bounds)
         for key, bounds in SESSION_DATE_RANGES.items()
@@ -1452,7 +1477,7 @@ def build_freeroam_config(state: EnvState, cfg: dict, track: dict) -> dict:
         clock[key] = state.integer_in_range("FREEROAM_" + key, default, low, high)
     return {
         "freeroam_time_of_day": session_time(clock),
-        "freeroam_spawn_park": parks.index(park),
+        "freeroam_spawn_park": parks[park],
         "freeroam_traffic_mode": state.enum(
             "FREEROAM_TRAFFIC_MODE", cfg["mappings"]["traffic_mode"], "FreeRoamTrafficMode_Standard"
         ),

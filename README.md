@@ -237,7 +237,7 @@ Set or adjust in `.env` or in the docker compose file.
 | `SERVER_LOCAL`                                   | `false`                        | boolean | Pass -no_lobby to the dedicated server.                                                                                                             |
 | `SERVER_EXTRA_PARAMETERS`                        | `empty`                        | string  | Additional executable arguments. Quote multi-word arguments using shell-style quotes. Shell expansion is disabled.                                  |
 | `RACE_START_MODE`                                | `Standing_Grid`                | string  | Standing_Grid, RollingStart_Short or RollingStart_Full on eligible layouts.                                                                         |
-| `FREEROAM_SPAWN`                                 | `Touristenfahrten`             | string  | Name of the starting park in the Eifel catalog.                                                                                                     |
+| `FREEROAM_SPAWN`                                 | `Random_spawn_point`           | string  | Distribute arrivals across Eifel parking areas on 0.10.2, or select a park by name.                                                                 |
 | `FREEROAM_TRAFFIC_MODE`                          | `Standard`                     | string  | Standard or Realistic.                                                                                                                              |
 | `FREEROAM_TRAFFIC_QUANTITY`                      | `Medium`                       | string  | Off, Low, Medium or High.                                                                                                                           |
 | `FREEROAM_ENABLE_TRAFFIC_COLLISIONS`             | `true`                         | boolean | Enable collisions with traffic.                                                                                                                     |
@@ -291,7 +291,7 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 | `Abarth_695_Biposto`                                          | Abarth 695 Biposto - Standard                                   | 10.2  |
 | `Alfa_Romeo_75_Turbo_Evoluzione`                              | Alfa Romeo 75 Turbo Evoluzione - Standard                       | 8.2   |
 | `Alfa_Romeo_Giulia_Sprint_GTA`                                | Alfa Romeo Giulia Sprint GTA - Standard                         | 7.7   |
-| `Alfa_Romeo_Giulia_GTAm`                                      | Alfa Romeo Giulia GTAm - Standard                               | 11.6  |
+| `Alfa_Romeo_Giulia_GTAm`                                      | Alfa Romeo Giulia GTAm - Standard                               | 11.5  |
 | `Alfa_Romeo_Junior`                                           | Alfa Romeo Junior - Elettrica 280 CV Veloce                     | 10.5  |
 | `Alpine_A110_S`                                               | Alpine A110 S - Aero Package                                    | 11.9  |
 | `Alpine_A290_Beta`                                            | Alpine A290 Beta - Standard                                     | 9.7   |
@@ -299,7 +299,7 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 | `Audi_R8_LMS_GT3_Evo_II`                                      | Audi R8 LMS GT3 Evo II - GT3                                    | 19.2  |
 | `Audi_R8_LMS_GT4_Evo`                                         | Audi R8 LMS GT4 Evo - GT4                                       | 14.6  |
 | `Audi_R8_V10_performance_quattro`                             | Audi R8 V10 performance quattro - Coupe quattro                 | 13.2  |
-| `Audi_RS_3_Sportback`                                         | Audi RS 3 Sportback - Sportback                                 | 11.4  |
+| `Audi_RS_3_Sportback`                                         | Audi RS 3 Sportback - Sportback                                 | 11.2  |
 | `Audi_RS_6_Avant`                                             | Audi RS 6 Avant - Standard                                      | 11.4  |
 | `Audi_Sport_quattro`                                          | Audi Sport quattro - Standard                                   | 10.8  |
 | `BMW_M2_Coupe_Standard`                                       | BMW M2 Coupe - Standard                                         | 11.1  |
@@ -361,8 +361,8 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 | `Mazda_MX_5_ND_Cup_Global_Cup_ND2`                            | Mazda MX-5 ND Cup - Global Cup ND2                              | 11.0  |
 | `Mazda_RX_7_FD_Spirit_R`                                      | Mazda RX-7 FD Spirit R - Standard                               | 9.8   |
 | `Mercedes_Benz_190E_25_16_Evo_II`                             | Mercedes-Benz 190E 2.5-16 Evo II - Standard                     | 9.8   |
-| `Mercedes_AMG_A45_S_4MATIC`                                   | Mercedes-AMG A45 S 4MATIC+ - Aero Pack                          | 10.6  |
-| `Mercedes_AMG_G_63`                                           | Mercedes-AMG G 63 - Standard                                    | 9.1   |
+| `Mercedes_AMG_A45_S_4MATIC`                                   | Mercedes-AMG A45 S 4MATIC+ - Aero Pack                          | 11.1  |
+| `Mercedes_AMG_G_63`                                           | Mercedes-AMG G 63 - Standard                                    | 7.7   |
 | `Mercedes_AMG_GT2`                                            | Mercedes-AMG GT2 - GT2                                          | 16.9  |
 | `Mercedes_AMG_GT_63_Standard`                                 | Mercedes-AMG GT 63 - Standard                                   | 11.4  |
 | `Mercedes_AMG_GT_63_Aerodynamic`                              | Mercedes-AMG GT 63 - Aerodynamic                                | 11.5  |
@@ -401,15 +401,17 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 
 ## AI traffic fix
 
-The server runs a patched copy of the Steam executable to work around [AI traffic crashes](https://github.com/zino1337/acevo-server/issues/15). The original stays intact. The image verifies both files by SHA-256 on every start and automatic retry. Supported builds are `0.10.0+release.105` and `0.10.1+release.112`.
+The server runs a patched copy of the Steam executable to work around [AI traffic crashes](https://github.com/zino1337/acevo-server/issues/15). The original stays intact. The image verifies both files by SHA-256 on every start and automatic retry. Supported builds are `0.10.0+release.105`, `0.10.1+release.112` and `0.10.2+release.122`.
 
 An unrecognized Steam update or a failed check blocks game startup. The dashboard stays available. To keep a working installation while waiting for an updated image, set `AUTO_UPDATE=false` **before** restarting the container and avoid manual Steam updates. If Steam has already updated, use an image that supports the new build or restore a matching backup.
 
-For every future release, review the patch against the new Steam executable, register both hashes in `scripts/server_patch.py`, test native startup and verify the patched process on a test server before rollout. Never launch the original as a fallback.
+For every future release, follow the [dedicated server verification checklist](docs/server-release.md). Review the patch against the new Steam executable, register both hashes in `scripts/server_patch.py`, generate fresh profiles with the official launcher and compare both payloads. Start the patched server natively and verify the actual process, slots and ports on a test server before rollout. Never launch the original as a fallback.
 
 ## Tracks
 
-AC EVO 0.10.1 supports an experimental maximum of 500 slots on `Eifel_Freeroam`. Set `SERVER_MAX_PLAYERS=250` for a 250-slot session. The dashboard and launcher follow the installed Free Roam event capacity. The 0.10.0 catalog allows 24. Join from the multiplayer browser’s **Free Roam** tab.
+AC EVO 0.10.1 and 0.10.2 support an experimental maximum of 500 slots on `Eifel_Freeroam`. Set `SERVER_MAX_PLAYERS=250` for a 250-slot session. The dashboard and launcher follow the installed Free Roam event capacity. The 0.10.0 catalog allows 24. Join from the multiplayer browser’s **Free Roam** tab.
+
+On 0.10.2, new Free Roam sessions use **Random spawn point** by default. The game distributes joining drivers across parking areas. Set `FREEROAM_SPAWN=Random_spawn_point` to select this explicitly or use a name such as `Adenau`. Saved park names keep their original positions. Earlier builds default to `Touristenfahrten`.
 
 Use these underscore tokens for the environment variable `EVENT_TRACK`.
 All 35 Race Weekend layouts in build 27201407 support rolling starts.

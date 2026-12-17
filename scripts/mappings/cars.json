@@ -30,7 +30,7 @@
     "display_name": "Alfa Romeo Giulia GTAm - Standard",
     "internal_name": "preset_gtam_mech_1",
     "runtime_name": "ks_alfa_romeo_giulia_gtam",
-    "performance_indicator": 11.5662909,
+    "performance_indicator": 11.5340166,
     "property_1": 0,
     "property_2": 0,
     "property_3": 0
@@ -102,7 +102,7 @@
     "display_name": "Audi RS 3 Sportback - Sportback",
     "internal_name": "preset_rs3_mech_1",
     "runtime_name": "ks_audi_rs_3_sportback",
-    "performance_indicator": 11.3594637,
+    "performance_indicator": 11.1914692,
     "property_1": 0,
     "property_2": 0,
     "property_3": 0
@@ -147,7 +147,7 @@
     "display_name": "BMW M2 CS Racing - 350",
     "internal_name": "preset_m2csr_mech_1",
     "runtime_name": "ks_bmw_m2_cs_racing",
-    "performance_indicator": 11.7983818,
+    "performance_indicator": 11.7985592,
     "property_1": 1,
     "property_2": 0,
     "property_3": 0
@@ -156,7 +156,7 @@
     "display_name": "BMW M2 CS Racing - 450",
     "internal_name": "preset_m2csr_mech_2",
     "runtime_name": "ks_bmw_m2_cs_racing",
-    "performance_indicator": 12.1576262,
+    "performance_indicator": 12.1578045,
     "property_1": 1,
     "property_2": 0,
     "property_3": 0
@@ -660,7 +660,7 @@
     "display_name": "Mercedes-AMG A45 S 4MATIC+ - Aero Pack",
     "internal_name": "preset_a45s_mech_1",
     "runtime_name": "ks_mercedes_amg_a45_s",
-    "performance_indicator": 10.5992327,
+    "performance_indicator": 11.1363287,
     "property_1": 0,
     "property_2": 0,
     "property_3": 0
@@ -669,7 +669,7 @@
     "display_name": "Mercedes-AMG G 63 - Standard",
     "internal_name": "preset_g63_mech_1",
     "runtime_name": "ks_mercedes_amg_g_63",
-    "performance_indicator": 9.12692261,
+    "performance_indicator": 7.71347427,
     "property_1": 0,
     "property_2": 0,
     "property_3": 0

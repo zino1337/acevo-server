@@ -193,8 +193,11 @@ class WindowsLauncher010Tests(unittest.TestCase):
                 ref = expected[score["preset"]]
                 car = cars[score["preset"]]
                 self.assertEqual(car["runtime_name"], score["runtime_model"])
-                self.assertEqual(f"{car['performance_indicator']:.1f}", score["score_0_10_1dp"])
-                for key in ("display_name", "performance_indicator", "property_1", "property_2", "property_3"):
+                # The bundled catalog advances with Steam. Installing the old catalog must restore its exact scores.
+                if installed:
+                    self.assertEqual(f"{car['performance_indicator']:.1f}", score["score_0_10_1dp"])
+                    self.assertEqual(car["performance_indicator"], ref["performance_indicator"])
+                for key in ("display_name", "property_1", "property_2", "property_3"):
                     self.assertEqual(car[key], ref[key])
                 if score["change"] == "added":
                     selected, _, warnings = self.build(EVENT_CARS=score["event_cars_token"])
@@ -246,7 +249,7 @@ class WindowsLauncher010Tests(unittest.TestCase):
             FREEROAM_SPAWN="Unknown park", FREEROAM_TRAFFIC_MODE="Invalid", EVENT_WEATHER="Damp"
         )
         self.assertEqual(season["game_type"], lp.FREE_ROAM)
-        self.assertEqual(season["game_config"]["freeroam_spawn_park"], 0)
+        self.assertEqual(season["game_config"]["freeroam_spawn_park"], -1)
         self.assertEqual(season["weather_type"], "GameModeSelectionWeatherType_CLEAR")
         for key in ("FREEROAM_SPAWN", "FREEROAM_TRAFFIC_MODE", "EVENT_WEATHER"):
             self.assertTrue(any(key in w for w in warnings))

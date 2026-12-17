@@ -28,6 +28,7 @@ class Build(NamedTuple):
     name: str
     patched_sha256: str
     edits: tuple[Edit, ...]
+    random_spawn: bool = False
 
 
 PATCHED_NAME = "AssettoCorsaEVOServer.issue15.exe"
@@ -36,7 +37,7 @@ PATCHED_NAME = "AssettoCorsaEVOServer.issue15.exe"
 def traffic_edits(
     *, constructor: int, trim: int, lane_change: int, original_call: str, removal: int
 ) -> tuple[Edit, ...]:
-    # These two builds have the same object layout and branch destinations
+    # These builds have the same object layout and branch destinations
     # relative to each edit. Review both before adding another build.
     return (
         # Clear the reserved index range together with its neighbours.
@@ -78,6 +79,18 @@ BUILDS = {
             lane_change=0xCBAB12,
             original_call="e8632b42ff90",
             removal=0xCB5D6B,
+        ),
+    ),
+    "32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372": Build(
+        name="0.10.2+release.122",
+        random_spawn=True,
+        patched_sha256="acc7c0cac59ae01a8c1a0bfbe3b81724f6677ef49e65b20708dd473ed7b81d52",
+        edits=traffic_edits(
+            constructor=0xC8C3CF,
+            trim=0xCAF662,
+            lane_change=0xCCDCB2,
+            original_call="e8de0641ff90",
+            removal=0xCC904B,
         ),
     ),
 }

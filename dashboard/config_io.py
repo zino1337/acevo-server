@@ -305,7 +305,7 @@ def form_to_launcher(form: dict, cfg: dict | None = None) -> dict:
         "RaceSession": _race_block(sessions.get("race", {}) or {}, race),
         "FreeroamSession": _session_block(
             "FreeRoam",
-            sessions.get("freeroam", {}),
+            {**cfg["freeroam_defaults"], **(sessions.get("freeroam") or {})},
             event_type == lp.FREE_ROAM,
             duration_type=0,
             length=300,
@@ -333,8 +333,8 @@ def _session_form(session: dict) -> dict:
     }
 
 
-def freeroam_session_form(session: dict) -> dict:
-    form = dict(lp.FREEROAM_DEFAULTS)
+def freeroam_session_form(session: dict, cfg: dict) -> dict:
+    form = dict(cfg["freeroam_defaults"])
     for native, suffix in lp.FREE_FIELDS.items():
         if session.get(native) is not None:
             form[suffix.lower()] = session[native]
@@ -452,7 +452,7 @@ def launcher_to_form(doc: dict, cfg: dict | None = None) -> dict:
         )
 
     sessions_form = {
-        "freeroam": freeroam_session_form(section(sessions, "FreeroamSession")),
+        "freeroam": freeroam_session_form(section(sessions, "FreeroamSession"), cfg),
         "practice": _session_form(section(sessions, "PracticeSession")),
         "qualify": _session_form(section(sessions, "QualifyingSession")),
         "warmup": _session_form(section(sessions, "WarmupSession")),
@@ -619,7 +619,7 @@ def runtime_documents_to_form(server_doc: dict, season_doc: dict, cfg: dict | No
         damage_rate=round(100 * (1 + assists.get("damage_rate", 0))),
         damage_rate_bypass=True,
     )
-    free = dict(lp.FREEROAM_DEFAULTS)
+    free = dict(cfg["freeroam_defaults"])
     if season_doc.get("game_type") == lp.FREE_ROAM:
         free.update({k: v for k, v in game.get("freeroam_time_of_day", {}).items() if k in free})
         for key in ("traffic_mode", "traffic_quantity", "enable_traffic_collisions"):
@@ -627,7 +627,9 @@ def runtime_documents_to_form(server_doc: dict, season_doc: dict, cfg: dict | No
         track = cfg["tracks_by_event"][lp.FREE_ROAM].get(lp.normalize_label(track_token), {})
         parks = track.get("spawns", [])
         index = _as_int(game.get("freeroam_spawn_park"), 0)
-        if 0 <= index < len(parks):
+        if index == -1:
+            free["spawn"] = lp.RANDOM_SPAWN
+        elif 0 <= index < len(parks):
             free["spawn"] = parks[index]["name"]
     sessions_form = {
         "freeroam": free,
