@@ -13,7 +13,7 @@ import {
   formatLapDelta,
   formatLapTime,
   formatSessionTime,
-  GAME_PORT_NOTE_PARTS,
+  GAME_PORT_HELP,
   gamePorts,
   liveCarDisplayName,
   matchesCarSearch,
@@ -199,24 +199,51 @@ function numberField(opts) {
   return textField({ ...opts, type: "number" });
 }
 
-function gamePortField(label, value) {
-  const field = textField({ label, value });
-  field.readOnly = true;
-  return field;
+function hideGamePortHelp() {
+  const open = document.querySelector('.game-port-help [role="tooltip"]:not([hidden])');
+  if (open) open.hidden = true;
 }
 
-function gamePortNote() {
-  const note = document.createElement("p");
-  note.className = "field-note full";
-  note.append(
-    ...GAME_PORT_NOTE_PARTS.map((part, index) => {
-      if (index % 2 === 0) return part;
-      const code = document.createElement("code");
-      code.textContent = part;
-      return code;
-    }),
-  );
-  return note;
+function gamePortField(protocol, value) {
+  const row = document.createElement("div");
+  row.className = "game-port-field";
+  const field = document.createElement("input");
+  field.id = `server-${protocol.toLowerCase()}-port`;
+  field.value = value ?? "";
+  field.disabled = true;
+
+  const label = document.createElement("label");
+  label.htmlFor = field.id;
+  label.textContent = `${protocol} Port`;
+
+  const help = document.createElement("span");
+  help.className = "game-port-help";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-label", `About ${label.textContent}`);
+  const tip = document.createElement("span");
+  tip.id = `${field.id}-help`;
+  tip.setAttribute("role", "tooltip");
+  tip.textContent = GAME_PORT_HELP;
+  button.setAttribute("aria-describedby", tip.id);
+  tip.hidden = true;
+  const show = () => {
+    hideGamePortHelp();
+    tip.hidden = false;
+  };
+  help.addEventListener("pointerenter", show);
+  help.addEventListener("pointerleave", () => {
+    if (!button.matches(":focus-visible")) tip.hidden = true;
+  });
+  button.addEventListener("focus", show);
+  button.addEventListener("blur", () => (tip.hidden = true));
+  button.addEventListener("click", () => {
+    button.focus();
+    show();
+  });
+  help.append(button, tip);
+  row.append(label, help, field);
+  return row;
 }
 
 function sessionTimeField({ label, value, min = 0, max, disabled, oninput, onchange }) {
@@ -456,9 +483,8 @@ function renderServer() {
   const pit = trackPit(state.event.track);
   grid.append(
     full(textField({ label: "Server Name", value: s.server_name, oninput: (v) => set(s, "server_name", v) })),
-    gamePortField("TCP Port", s.tcp_port),
-    gamePortField("UDP Port", s.udp_port),
-    gamePortNote(),
+    gamePortField("TCP", s.tcp_port),
+    gamePortField("UDP", s.udp_port),
     numberField({
       label: "HTTP Port",
       value: s.http_port,
@@ -2357,6 +2383,9 @@ function applyInitialTheme() {
 // --- init -----------------------------------------------------------------------------------
 
 function wireControls() {
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideGamePortHelp();
+  });
   wireEventTabs();
   const formatControl = byId("session-time-format");
   formatControl.querySelector('[value="sec"]').checked = true;

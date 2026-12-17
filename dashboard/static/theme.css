@@ -1653,10 +1653,77 @@ md-outlined-select {
 #server-fields > .switch-row {
   grid-column: auto;
 }
-.field-note {
-  margin: -4px 0 0;
+.game-port-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+}
+@container (max-width: 24rem) {
+  .game-port-field {
+    grid-column: 1 / -1;
+  }
+}
+.game-port-field input:disabled {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 1;
+  font: inherit;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  -webkit-text-fill-color: currentColor;
+}
+.game-port-help button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: help;
+}
+.game-port-help button::before {
+  content: "i";
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  width: 12px;
+  font:
+    bold 11px/12px system-ui,
+    sans-serif;
+}
+.game-port-help button:is(:hover, :focus-visible) {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-primary);
+}
+.game-port-help [role="tooltip"] {
+  --tip-width: min(18rem, 100cqi - 40px);
+  position: absolute;
+  z-index: 2;
+  top: calc(50% + 14px);
+  left: 0;
+  width: var(--tip-width);
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.game-port-field + .game-port-field [role="tooltip"] {
+  left: min(0px, 100% - var(--tip-width));
 }
 .session-clock {
   margin: 0;

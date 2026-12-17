@@ -764,12 +764,16 @@ class FrontendStaticTests(unittest.TestCase):
         self.assertIn('api.post("/api/server/apply", { form })', source)
         self.assertNotIn("const saved = await doSave();", source)
 
-    def test_game_ports_are_read_only_and_survive_profile_loads(self):
+    def test_game_ports_are_disabled_with_inline_help_and_survive_profile_loads(self):
         source = (Path(__file__).parents[1] / "dashboard" / "static" / "app.js").read_text(encoding="utf-8")
-        self.assertIn('gamePortField("TCP Port", s.tcp_port)', source)
-        self.assertIn('gamePortField("UDP Port", s.udp_port)', source)
-        self.assertIn("field.readOnly = true;", source)
-        self.assertIn("gamePortNote(),", source)
+        self.assertIn('gamePortField("TCP", s.tcp_port)', source)
+        self.assertIn('gamePortField("UDP", s.udp_port)', source)
+        game_port = source.split("function gamePortField(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("field.disabled = true;", game_port)
+        self.assertIn('tip.setAttribute("role", "tooltip")', game_port)
+        self.assertIn('button.setAttribute("aria-describedby", tip.id)', game_port)
+        self.assertNotIn("gamePortNote(", source)
+        self.assertIn('set(s, "http_port"', source)
         self.assertNotIn('set(s, "tcp_port"', source)
         self.assertNotIn('set(s, "udp_port"', source)
         self.assertIn("...(saved?.server || {}), ...effectivePorts };", source)

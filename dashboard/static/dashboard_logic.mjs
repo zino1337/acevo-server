@@ -1,12 +1,8 @@
 export const trackIdentity = (token) => (token || "").split("|").slice(0, 2).join("|");
 
-export const GAME_PORT_NOTE_PARTS = [
-  "To change the game port, set ",
-  "SERVER_TCP_PORT",
-  " and ",
-  "SERVER_UDP_PORT",
-  " to the same number in your server environment. Make sure the port is open for both TCP and UDP.",
-];
+export const GAME_PORT_HELP =
+  "To change the game port, set SERVER_TCP_PORT and SERVER_UDP_PORT to the same number in your server environment. " +
+  "Open that port for both TCP and UDP.";
 
 // The server environment decides the game ports; loading a profile must not change them.
 export function gamePorts(form) {

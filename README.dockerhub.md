@@ -91,7 +91,7 @@ Open `http://<host>:8090` in a browser (change the port with `DASHBOARD_PORT`). 
 
 From the dashboard you can:
 
-- Configure server and event settings visually - server name, ports, passwords, cars, track, weather etc.
+- Configure the server name, HTTP port, passwords, cars, track and weather. Hover over the info icon next to either game port to see how to change it.
 - Install and remove `.kspkg` car mods from the Mods tab
 - Start/Stop/Restart the server
 - Click Update to install the latest game server version from Steam
