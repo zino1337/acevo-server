@@ -432,7 +432,11 @@ Spawn - Use `FREEROAM_SPAWN=Random_spawn_point` (default) or set a fixed locatio
 
 ## Contributing
 
-Keep pull requests focused. Open an issue before large changes. Run both commands before submitting.
+Keep pull requests focused. Open an issue before large changes.
+
+Only list people as commit co-authors. Remove any `Co-authored-by` lines added for AI tools before committing or merging a pull request.
+
+Run both commands before submitting.
 
 ```bash
 npm run format
