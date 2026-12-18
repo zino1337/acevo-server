@@ -1,0 +1,25 @@
+{
+  "session_name": "Practice",
+  "session_type": "Practice",
+  "track_name": "Suzuka",
+  "track_layout_name": "East",
+  "is_completed": true,
+  "drivers": [{ "guid": { "a": "30", "b": "40" }, "player_id": "10001" }],
+  "cars": [
+    {
+      "car_id": { "a": "10", "b": "20" },
+      "model_displayname": "KTM X-Bow GT2",
+      "model_mechanical_preset": "",
+      "race_number": 8
+    }
+  ],
+  "laps": [
+    {
+      "car_key": { "a": "10", "b": "20" },
+      "driver_key": { "a": "30", "b": "40" },
+      "time": 51351,
+      "split": [12918, 14550, 23883],
+      "flags": 2
+    }
+  ]
+}

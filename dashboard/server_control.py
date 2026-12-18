@@ -13,12 +13,14 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 from . import live, steam_update
 from .leaderboard_log import GameLog
+from .practice_results import PracticeResults
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUN_SERVER_SCRIPT = Path(os.environ.get("ACEVO_RUN_SERVER", str(REPO_ROOT / "scripts" / "run_server.sh")))
@@ -41,7 +43,7 @@ _active_reader = None
 _reader_lock = threading.Lock()
 
 
-def _new_reader():
+def _new_reader(directory=None):
     global _active_reader
 
     def submit(op, data):
@@ -55,6 +57,9 @@ def _new_reader():
         if standings is not None:
             standings.submit("layout", None)
             standings.submit("models")
+    if directory is not None:
+        reader.results = PracticeResults(directory.name, submit)
+        reader.results.thread.start()
     return reader
 
 
@@ -68,7 +73,9 @@ def _write_stdout(data: bytes) -> None:
     sys.stdout.flush()
 
 
-def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None = None, reader=None) -> None:
+def _tee_output(
+    proc: subprocess.Popen, log_file: Path, generation: int | None = None, reader=None, directory=None
+) -> None:
     if proc.stdout is None:
         return
     reader = reader or _new_reader()
@@ -93,6 +100,8 @@ def _tee_output(proc: subprocess.Popen, log_file: Path, generation: int | None =
                 _write_stdout(chunk)
     finally:
         reader.finish()
+        if directory is not None:
+            directory.cleanup()
         try:
             proc.stdout.close()
         except (AttributeError, OSError):
@@ -171,18 +180,28 @@ def _start_locked():
         generation = live.reset()
     except OSError as exc:
         return {"ok": False, "error": f"cannot open log file {LOG_FILE}: {exc}"}
+    directory = None
     try:
+        env = os.environ.copy()
+        if standings is not None:
+            directory = tempfile.TemporaryDirectory(prefix="acevo-practice-")
+            env["_ACEVO_PRACTICE_RESULTS"] = directory.name
         _proc = subprocess.Popen(  # noqa: S603 - fixed script path, no shell
             ["/usr/bin/env", "bash", str(RUN_SERVER_SCRIPT)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             cwd=str(REPO_ROOT),
+            env=env,
             start_new_session=True,  # own process group so we can signal the whole Proton tree
         )
     except OSError as exc:
+        if directory is not None:
+            directory.cleanup()
         return {"ok": False, "error": str(exc)}
-    _log_thread = threading.Thread(target=_tee_output, args=(_proc, LOG_FILE, generation, _new_reader()), daemon=True)
+    _log_thread = threading.Thread(
+        target=_tee_output, args=(_proc, LOG_FILE, generation, _new_reader(directory), directory), daemon=True
+    )
     _log_thread.start()
     _last_exit = None
     return {"ok": True, "running": True, "pid": _proc.pid}

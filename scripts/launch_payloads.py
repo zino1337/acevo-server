@@ -1746,6 +1746,11 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     options = {}
     server_doc, season_doc, warnings, report = build_documents_with_report(dict(os.environ), launch_options=options)
+    results = os.environ.get("_ACEVO_PRACTICE_RESULTS")
+    if results and season_doc["game_type"] == "GameModeType_PRACTICE" and not server_doc["results_path"]:
+        # Proton maps the Linux filesystem to Z:. The native server concatenates
+        # the filename directly, so the trailing slash is required.
+        server_doc["results_path"] = "Z:" + Path(results).as_posix().rstrip("/") + "/"
     if args.arguments_out:
         Path(args.arguments_out).write_bytes(b"".join(arg.encode() + b"\0" for arg in options["argv"]))
 

@@ -1,0 +1,41 @@
+[2026-12-18 00:39:29.782] [server] [info] Restart Season
+[2026-12-18 00:39:29.819] [gameplay] [info] TimeAttackRemote Practice created
+[2026-12-18 00:39:46.607] [server] [info] Car [000000000000000a-0000000000000014] #8 for driver Example Driver [10001]
+[2026-12-18 00:42:06.619] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 00:51.351
+[2026-12-18 00:42:06.627] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 1
+  data: 51351
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 12918
+      splits: 14550
+      splits: 23883
+      laptime_ms: 51351
+      session_timestamp: 115877
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    best_personal_lap {
+      splits: 12918
+      splits: 14550
+      splits: 23883
+      laptime_ms: 51351
+      session_timestamp: 115877
+      flags: 2
+      lap_snowflake_id: 10001
+    }
+    last_finish_line_time: 115877
+    current_flags: 2
+    last_split_timestamp: 115877
+  }
+  is_connected: true
+  car_number: 8
+}
+
+[2026-12-18 00:42:27.534] [server] [info] [C:2|G:0] [RemoteGameMode][000000000000000a-0000000000000014] disconnectCar
+[2026-12-18 00:42:38.210] [server] [info] Restart Season

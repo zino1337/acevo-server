@@ -18,11 +18,14 @@ from dashboard.leaderboard import Standings
 from dashboard.leaderboard_http import LeaderboardServer
 from dashboard.leaderboard_log import GameLog
 
-TRACE = (Path(__file__).parent / "fixtures/leaderboard-practice.txt").read_bytes()
+TRACE = (Path(__file__).parent / "fixtures/leaderboard-practice.txt").read_bytes().replace(b"\r\n", b"\n")
 PREFIX, FIRST = TRACE.split(b"[2026-12-08 12:47:56.012]", 1)
 FIRST = b"[2026-12-08 12:47:56.012]" + FIRST.split(b"\n\n")[0] + b"\n\n"
 ID = b"000000000000000a-0000000000000014"
 LAYOUT = ("Suzuka", "East")
+ASSIGNMENT = b"[2026-12-08 12:45:18.578] [server] [info] Car [" + ID + b"] #17 for driver Example Driver [10001]\n"
+SEASON = PREFIX[: PREFIX.index(b"[2026-12-08 12:45:18.578]")]
+LAP = PREFIX.splitlines(keepends=True)[-1]
 
 
 def feed(reader, raw):
@@ -39,6 +42,27 @@ class PracticeLogTests(unittest.TestCase):
         feed(self.reader, TRACE)
         self.reader.finish()
         self.assertEqual(self.bests, [(*LAYOUT, "10001", "ks_ktm_x_bow_gt2", "Example Driver", 62454)])
+
+    def test_assignment_alone_cannot_establish_a_model_or_validity(self):
+        self.assertEqual(FIRST.count(b"[Leaderboard]"), 1)
+        for eol in (b"\n", b"\r\n"):
+            for block, readable in [
+                (FIRST, True),
+                (b"", False),
+                (FIRST.replace(b"car_state {", b"car_state ?"), False),
+            ]:
+                with self.subTest(eol=eol, block=len(block)):
+                    reader = GameLog(lambda op, data: self.bests.append(data) if op == "best" else None)
+                    live.reset()
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        for line in (SEASON + ASSIGNMENT + (LAP + block) * 3).replace(b"\n", eol).splitlines(True):
+                            if not reader.consume(line):
+                                live.consume_line(line)
+                    (driver,) = live.snapshot()["drivers"]
+                    self.assertEqual((driver["name"], driver["car"], driver["laps"]), ("Example Driver", "", 3))
+                    self.assertEqual(reader.readable, readable)
+                    self.assertFalse(self.bests)
+                    live.reset()
 
     def test_qualifying_start_clears_practice_before_next_season_definition(self):
         events = []

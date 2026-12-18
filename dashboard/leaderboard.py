@@ -121,6 +121,9 @@ class Standings:
         with db:
             if op == "best":
                 track, layout, player, model, nick, lap = data
+                if not player or not model.strip():
+                    return False
+                model = self.cars.get(model, {}).get("runtime_name") or model
                 car = self.cars.get(model, {})
                 cursor = db.execute(
                     _UPSERT,

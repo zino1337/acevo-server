@@ -6,37 +6,29 @@
 [![Docker Image Size](https://img.shields.io/docker/image-size/zino1337/acevo-server/latest?cacheSeconds=3600)](https://hub.docker.com/r/zino1337/acevo-server)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/zino1337/acevo-server)
 
+Run Assetto Corsa EVO on Linux with Docker and Proton. No GPU required. Independent of Kunos Simulazioni and Assetto Corsa.
+
+[Quickstart](#quickstart) · [Ports](#ports) · [Environment variables](#environment-variables) · [Car categories](#car-categories) · [Cars](#cars) · [Tracks](#tracks)
+
 <p align="center">
   <img src="docs/dashboard-light-dark.png" alt="Server dashboard in light and dark mode." width="960" />
 </p>
 
-Highly customizable Assetto Corsa Evo Dedicated Server running on Linux via Proton.<br/>
-Configure server and event settings via environment variables, web dashboard or server_launcher.json.<br/>
-Copy `.env.example` to `.env` and start with Docker Compose.<br/>
-Not affiliated with Kunos Simulazioni or Assetto Corsa.
-
 ## Features
 
-- **Eifel Free Roam**
-- Web dashboard to configure and control the server, including a live driver overview
-- Leaderboard with optional Discord track record announcements
-- Mod support
-- Environment variables or server_launcher.json for easy server configuration
-- SteamCMD auto-update
-- Practice and Race Weekend support
-- Linux server via Proton
-- Headless deployment by default - no GPU needed
-- Host user/group mapping for volumes
-
-After an unexpected game-process exit, the image cleans up Proton and restarts the server.
-Three consecutive runs shorter than five minutes that end in errors stop automatic retries.
-A run lasting at least five minutes resets that count. Stopping the server from the dashboard ends the session.
+- Eifel Free Roam with AI traffic and up to 500 slots.
+- Practice with live leaderboard and Discord alerts.
+- Race Weekend with standing or rolling starts.
+- Web Dashboard with server controls, live driver list and logs.
+- Configuration via dashboard, environment variables or `server_launcher.json`.
+- Car mod support with automatic detection.
+- Automatic updates via SteamCMD.
 
 ## Requirements
 
-- Docker and Docker Compose
-- Steam account owning [Assetto Corsa EVO](https://store.steampowered.com/app/3058630/Assetto_Corsa_EVO/)
-- Recommended: 2 CPU cores and 4 GiB RAM or more
+- Docker with Compose
+- A Steam account that owns [Assetto Corsa EVO](https://store.steampowered.com/app/3058630/Assetto_Corsa_EVO/)
+- 2 CPU cores and 4 GiB RAM (recommended minimum)
 
 ## Quickstart
 
@@ -46,90 +38,81 @@ cd acevo-server
 cp .env.example .env
 ```
 
-Set `STEAM_USERNAME` and `STEAM_PASSWORD` for the first login. Set `STEAM_AUTH_CODE` only if prompted.
+Edit `.env`.
+
+- Set `STEAM_USERNAME` and `STEAM_PASSWORD` for the first login. Add `STEAM_AUTH_CODE` only if prompted.
+- Change `DASHBOARD_PASSWORD`. An empty password makes the dashboard **public**.
 
 ```bash
 docker compose up -d
 ```
 
+On Windows, use `docker compose -f docker-compose.winvol.yml up -d` instead.
+
+Sign in at `http://<host>:8090` with `DASHBOARD_USER` and `DASHBOARD_PASSWORD`.
+
 ## Volumes
 
-Keep the Steam volume to update without a password.
+Keep the Steam volume to reuse your login.
 
-| Volume / Path                | Description                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `/data`                      | Persistent server data, saves, and generated config files                   |
-| `/data/mods`                 | Persistent `.kspkg` car mods (also available as `./volumes/data/mods`)      |
-| `/root/.local/share/Steam`   | SteamCMD cache and login state                                              |
-| `/data/server_launcher.json` | Optional official Windows launcher config loaded via `SERVER_LAUNCHER_JSON` |
+| Volume / Path                | Description                                                       |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `/data`                      | Server files, saves and configuration                             |
+| `/data/mods`                 | `.kspkg` car mods (`./volumes/data/mods` on the host by default)  |
+| `/root/.local/share/Steam`   | SteamCMD cache and saved login                                    |
+| `/data/server_launcher.json` | Windows launcher config (`SERVER_LAUNCHER_JSON`)                  |
+| `/data/leaderboard.sqlite3`  | Best Practice laps by driver, track and car. Persists in `/data`. |
 
-Environment variables have priority by default. Save alone does not change that priority. Save & Apply activates
-Dashboard priority, so saved `server_launcher.json` values override conflicting dashboard-managed variables. Operational
-settings such as Steam credentials, dashboard auth, update controls, and paths always remain ENV-based. When both sources
-exist, the header shows the active priority and lets you switch back without deleting either configuration.
-
-The official AC EVO 0.9 and 0.10 launcher does not store the Mandatory Pitstop main switch in its JSON. When an eligible
-official file for a timed race over 1200 seconds is imported without the Dashboard extension, the switch is kept Off and the Dashboard shows a warning.
+In the dashboard, Save writes `server_launcher.json`, while Save & Apply also overrides matching `.env` game settings and **restarts a running server**.
 
 ## Ports
 
-`SERVER_TCP_PORT` and `SERVER_UDP_PORT` can be changed, but both must use the same port value or clients cannot connect.
-When set, they override the ports in `server_launcher.json` and loaded profiles under both priorities, and the Dashboard
-shows them read-only. The supplied Compose files always set both. To keep custom ports from a launcher JSON, set both to
-the same number in `.env` and run `docker compose up -d` with the Compose file you started with. Other deployments keep
-the JSON value for any port variable they leave unset.
+Set `SERVER_TCP_PORT` and `SERVER_UDP_PORT` to the **same port number** in `.env`.
 
 | Port   | Protocol | Default | Purpose              |
 | ------ | -------- | ------- | -------------------- |
-| `9700` | TCP      | yes     | Server TCP port      |
-| `9700` | UDP      | yes     | Server UDP port      |
-| `8080` | TCP      | yes     | HTTP/listing port    |
+| `9700` | TCP      | yes     | Game server          |
+| `9700` | UDP      | yes     | Game server          |
+| `8080` | TCP      | yes     | HTTP listing         |
 | `8090` | TCP      | yes     | Web dashboard        |
 | `8091` | TCP      | no      | Practice leaderboard |
 
 ## Web Dashboard
 
-Just open `http://<host>:8090` in a browser (change the port with `DASHBOARD_PORT`). Protect it by setting `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (an empty password makes it public).
-
-From the dashboard you can:
-
-- Configure the server name, HTTP port, passwords, cars, track and weather. Hover over the info icon next to either game port to see how to change it.
-- Install and remove `.kspkg` car mods from the Mods tab
-- Start/Stop/Restart the server
-- Click Update to install the latest game server version from Steam
-- Watch live logs
-
-> Windows: start the stack with `docker compose -f docker-compose.winvol.yml up -d` instead.
+- Server - Check status, start, stop, restart or update.
+- Header - Switch between ENV and dashboard settings. Toggle light or dark mode.
+- Configuration - Set server name, passwords, slots and HTTP port. Preview and validate changes.
+- Events - Configure sessions, track, weather, assists and race rules.
+- Cars - Filter by name, category or performance. Adjust ballast and restrictors.
+- Free Roam - Set traffic, collisions and spawn points.
+- Advanced - Configure entry lists, results and Discord alerts.
+- Profiles - Save, load and delete configurations.
+- Mods - Install and remove `.kspkg` cars.
+- Live - View drivers, slot count, lap times and available car models.
+- Logs - View, copy or download server logs.
 
 ## Leaderboard
 
-Uncomment the leaderboard port in your Compose file and run `docker compose up -d` again. Open `http://<host>:8091` to see the leaderboard.
-You can filter by driver name, track and car. New best times appear live and stay on the leaderboard after a server restart.
+Uncomment port `8091` in Compose and run `docker compose up -d`.
+Open `http://<host>:8091` to filter best laps by driver, track or car.
 
 <a href="docs/leaderboard.png"><img src="docs/leaderboard.png" alt="Practice leaderboard with driver, track and car filters. Open the full-size preview." width="480" /></a>
 
-The leaderboard is public by default. Set `LEADERBOARD_PASSWORD` to require a login.
-Set `LEADERBOARD_ADMIN_PASSWORD` to let admins remove a time or reset the selected leaderboard.
-To post new track records to Discord, open Discord settings in the dashboard or the leaderboard admin view and paste your channel's webhook URL.
-Turn off “Announce first record” to post only when a driver beats an existing time.
+- Leave `SERVER_RESULTS_PATH` empty to save laps at session end when the live log omits the car model.
+- Access is public by default. Set `LEADERBOARD_PASSWORD` to require login (default user `viewer`).
+- Admins need `LEADERBOARD_ADMIN_PASSWORD` to delete times or reset a leaderboard.
+- Discord alerts - Set a webhook URL in Dashboard → Advanced → Discord settings.
 
 ## Mod Support
 
-AC EVO supports modded cars in multiplayer. Every driver needs exactly the same mod file as the server; otherwise, AC
-EVO rejects the connection.
+1. Go to Mods, upload a `.kspkg` file and click Install.
+2. Select the car under Configuration and click Save & Apply.
+3. Drivers must install the same file in `%USERPROFILE%\Saved Games\ACE\mods`.
 
-1. Open Mods, upload a `.kspkg` file, and click Install. Car variants are detected automatically.
-2. Open the Configuration tab, select the newly added car, and click Save & Apply.
-3. Every driver must install the exact same `.kspkg` locally at `%USERPROFILE%\Saved Games\ACE\mods` before joining.
+Resume interrupted uploads with the same file within 24 hours.
 
-If an upload is interrupted, select the same file again within 24 hours and click Install to resume it.
-
-Without the dashboard, stop the server and copy `.kspkg` files to `./volumes/data/mods` (`/data/mods` inside the
-container).
-
-Only `.kspkg` car mods are managed. Additional SDK JSON files are not required and remain untouched in the volume. Cars
-and variants are identified by their mechanical preset IDs inside the package; invalid packages and conflicting IDs
-are not added to the car selector. An explicit `EVENT_CARS=all` also includes all conflict-free installed mods.
+For manual installs, stop the server and copy files to `/data/mods` (`./volumes/data/mods` in the default setup).
+Set `EVENT_CARS=all` to include all valid mods.
 
 ## Docker Compose Examples
 
@@ -143,129 +126,127 @@ docker compose -f docker-compose-race.yml up -d
 
 ## Environment Variables
 
-Set or adjust in `.env` or in the docker compose file.
+Set variables in `.env` or your Compose file. `QUALIFY_*`, `WARMUP_*` and `RACE_*` apply only to `Race_Weekend`.
 
-| Name                                             | Default                        | Type    | Description                                                                                                                                         |
-| ------------------------------------------------ | ------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACEVO_FORCE_SOFTWARE_RENDERING`                 | `true`                         | boolean | Forces Proton/WineD3D and Mesa llvmpipe software rendering for broad no-GPU host compatibility.                                                     |
-| `ACEVO_TRAFFIC_CRASH_FIX`                        | `true`                         | boolean | Required. Setting this to false blocks game startup. See [AI traffic fix](#ai-traffic-fix).                                                         |
-| `AUTO_START_SERVER`                              | `true`                         | boolean | Start the AC EVO server automatically when the container starts (the dashboard can stop/restart it).                                                |
-| `AUTO_UPDATE`                                    | `true`                         | boolean | Updates the dedicated server once when the container starts; dashboard server restarts skip the update.                                             |
-| `DASHBOARD_PASSWORD`                             | empty                          | string  | Web dashboard Basic Auth password; empty disables auth (public). See the Web Dashboard section.                                                     |
-| `DASHBOARD_PORT`                                 | `8090`                         | integer | Port the web dashboard listens on.                                                                                                                  |
-| `DASHBOARD_USER`                                 | `admin`                        | string  | Web dashboard Basic Auth username.                                                                                                                  |
-| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Password for leaderboard moderation and Discord settings. Leave empty to disable admin access.                                                      |
-| `LEADERBOARD_DISCORD_WEBHOOK_URL`                | empty                          | string  | Optional Discord webhook for track records. A URL saved in Discord settings takes priority.                                                         |
-| `LEADERBOARD_PASSWORD`                           | empty                          | string  | Password to view the leaderboard.                                                                                                                   |
-| `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Uncomment the port mapping in your Compose file to enable access.                                                                 |
-| `LEADERBOARD_USER`                               | `viewer`                       | string  | Username for password-protected leaderboard access.                                                                                                 |
-| `PGID`                                           | `0`                            | integer | Group ID used for mounted volume ownership.                                                                                                         |
-| `PUID`                                           | `0`                            | integer | User ID used for mounted volume ownership.                                                                                                          |
-| `SERVER_LAUNCHER_JSON`                           | `/data/server_launcher.json`   | path    | Optional official tool config. ENV has priority by default; Dashboard Save & Apply can switch precedence.                                           |
-| `SERVER_ADMIN_PASSWORD`                          | empty                          | string  | Admin password.                                                                                                                                     |
-| `SERVER_CYCLE_ENABLED`                           | `true`                         | boolean | Enables session/event cycling when supported by the server.                                                                                         |
-| `SERVER_DRIVER_PASSWORD`                         | empty                          | string  | Driver password.                                                                                                                                    |
-| `SERVER_ENTRY_LIST_PATH`                         | empty                          | path    | Local entry list JSON path passed to the server.                                                                                                    |
-| `SERVER_ENTRY_LIST_URL`                          | empty                          | URL     | Remote entry list JSON URL passed to the server.                                                                                                    |
-| `SERVER_HTTP_PORT`                               | `8080`                         | integer | HTTP/listing port exposed by the server.                                                                                                            |
-| `SERVER_MAX_PLAYERS`                             | `20`                           | integer | Maximum player slots; downscaled to the selected track maximum if configured too high.                                                              |
-| `SERVER_NAME`                                    | `AC EVO Nordschleife Trackday` | string  | Public server name.                                                                                                                                 |
-| `SERVER_RESULTS_POST_URL`                        | empty                          | string  | Experimental native result POST endpoint; include auth as query params if needed.                                                                   |
-| `SERVER_RESULTS_PATH`                            | empty                          | path    | Local results output folder passed to the server.                                                                                                   |
-| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | In-game spectator password. The leaderboard uses `LEADERBOARD_PASSWORD`.                                                                            |
-| `SERVER_TCP_PORT`                                | `9700`                         | integer | TCP listener port.                                                                                                                                  |
-| `SERVER_TYPE`                                    | `Ranked`                       | enum    | Server type: `Ranked` or `Unranked`.                                                                                                                |
-| `SERVER_TUNING_TYPE`                             | `TuningAllowed`                | enum    | Tuning filter: `TuningAllowed` or `TuningDenied`.                                                                                                   |
-| `SERVER_UDP_PORT`                                | `9700`                         | integer | UDP listener port.                                                                                                                                  |
-| `STEAM_VALIDATE`                                 | `false`                        | boolean | Validates Steam files during update.                                                                                                                |
-| `STEAM_AUTH_CODE`                                | empty                          | string  | Steam Guard code, if requested.                                                                                                                     |
-| `STEAM_PASSWORD`                                 | empty                          | string  | Set for first login.                                                                                                                                |
-| `STEAM_USERNAME`                                 | empty                          | string  | Required Steam account name, not email.                                                                                                             |
-| `EVENT_BAN_CARS`                                 | empty                          | list    | Comma-separated car names/substrings from [Cars](#cars) to remove, e.g. `Ferrari_SF_25,Ferrari_F2004`.                                              |
-| `EVENT_BAN_CAR_CATEGORY`                         | empty                          | list    | Comma-separated filters from [Car Categories](#car-categories) to remove, e.g. `EV,Race`.                                                           |
-| `EVENT_CARS`                                     | `all`                          | list    | Comma-separated car names/substrings from [Cars](#cars), or `all`.                                                                                  |
-| `EVENT_CAR_CATEGORY`                             | `all`                          | list    | Car filters from [Car Categories](#car-categories): `all`, type, era, or engine categories.                                                         |
-| `EVENT_INITIAL_GRIP`                             | `Optimum`                      | enum    | Initial grip: `Green`, `Fast`, or `Optimum`.                                                                                                        |
-| `EVENT_TRACK`                                    | `Nurburgring_Touristenfahrten` | string  | Track token from [Tracks](#tracks).                                                                                                                 |
-| `EVENT_TYPE`                                     | `Practice`                     | enum    | Event mode. `Practice`, `Race_Weekend` or `Free_Roam`.                                                                                              |
-| `EVENT_WEATHER`                                  | `Clear`                        | enum    | Weather: `Clear`, `Scattered_Clouds`, `Broken_Clouds`, `Overcast`, `Drizzle`, `Rain`, or `Heavy_Rain`. Existing circuit profiles can retain `Damp`. |
-| `EVENT_WEATHER_BEHAVIOUR`                        | `Static`                       | enum    | Weather behavior: `Static` or `Dynamic`.                                                                                                            |
-| `PRACTICE_YEAR`                                  | `2024`                         | integer | Practice start year.                                                                                                                                |
-| `PRACTICE_MONTH`                                 | `8`                            | integer | Practice start month.                                                                                                                               |
-| `PRACTICE_DAY`                                   | `15`                           | integer | Practice start day.                                                                                                                                 |
-| `PRACTICE_DURATION_MINUTES`                      | `180`                          | integer | Practice duration in minutes.                                                                                                                       |
-| `PRACTICE_HOUR`                                  | `14`                           | integer | Practice start hour.                                                                                                                                |
-| `PRACTICE_MAX_WAIT_TO_BOX_SECONDS`               | `10`                           | integer | The max time to complete the flying lap and go back to the pit.                                                                                     |
-| `PRACTICE_MINUTE`                                | `0`                            | integer | Practice start minute.                                                                                                                              |
-| `PRACTICE_OVERTIME_WAITING_NEXT_SESSION_SECONDS` | `10`                           | integer | The waiting time for the next session.                                                                                                              |
-| `PRACTICE_TIME_MULTIPLIER`                       | `1`                            | integer | In-game time multiplier.                                                                                                                            |
-| `QUALIFY_YEAR`                                   | `2024`                         | integer | Qualify start year, used for `Race_Weekend`.                                                                                                        |
-| `QUALIFY_MONTH`                                  | `8`                            | integer | Qualify start month, used for `Race_Weekend`.                                                                                                       |
-| `QUALIFY_DAY`                                    | `15`                           | integer | Qualify start day, used for `Race_Weekend`.                                                                                                         |
-| `QUALIFY_DURATION_MINUTES`                       | `10`                           | integer | Qualify duration in minutes, used for `Race_Weekend`.                                                                                               |
-| `QUALIFY_HOUR`                                   | `16`                           | integer | Qualify start hour, used for `Race_Weekend`.                                                                                                        |
-| `QUALIFY_MAX_WAIT_TO_BOX_SECONDS`                | `10`                           | integer | The max time to complete the flying lap and go back to the pit, used for `Race_Weekend`.                                                            |
-| `QUALIFY_MINUTE`                                 | `0`                            | integer | Qualify start minute, used for `Race_Weekend`.                                                                                                      |
-| `QUALIFY_OVERTIME_WAITING_NEXT_SESSION_SECONDS`  | `10`                           | integer | The waiting time for the next session, used for `Race_Weekend`.                                                                                     |
-| `QUALIFY_TIME_MULTIPLIER`                        | `1`                            | integer | In-game time multiplier, used for `Race_Weekend`.                                                                                                   |
-| `WARMUP_YEAR`                                    | `2024`                         | integer | Warmup start year, used for `Race_Weekend`.                                                                                                         |
-| `WARMUP_MONTH`                                   | `8`                            | integer | Warmup start month, used for `Race_Weekend`.                                                                                                        |
-| `WARMUP_DAY`                                     | `15`                           | integer | Warmup start day, used for `Race_Weekend`.                                                                                                          |
-| `WARMUP_DURATION_MINUTES`                        | `5`                            | integer | Warmup duration in minutes, used for `Race_Weekend`.                                                                                                |
-| `WARMUP_HOUR`                                    | `16`                           | integer | Warmup start hour, used for `Race_Weekend`.                                                                                                         |
-| `WARMUP_MAX_WAIT_TO_BOX_SECONDS`                 | `10`                           | integer | The max time to complete the flying lap and go back to the pit, used for `Race_Weekend`.                                                            |
-| `WARMUP_MINUTE`                                  | `0`                            | integer | Warmup start minute, used for `Race_Weekend`.                                                                                                       |
-| `WARMUP_OVERTIME_WAITING_NEXT_SESSION_SECONDS`   | `10`                           | integer | The waiting time for the next session, used for `Race_Weekend`.                                                                                     |
-| `WARMUP_TIME_MULTIPLIER`                         | `1`                            | integer | In-game time multiplier, used for `Race_Weekend`.                                                                                                   |
-| `RACE_YEAR`                                      | `2024`                         | integer | Race start year, used for `Race_Weekend`.                                                                                                           |
-| `RACE_MONTH`                                     | `8`                            | integer | Race start month, used for `Race_Weekend`.                                                                                                          |
-| `RACE_DAY`                                       | `15`                           | integer | Race start day, used for `Race_Weekend`.                                                                                                            |
-| `RACE_DURATION_MINUTES`                          | `25`                           | integer | Race duration in minutes when `RACE_DURATION_TYPE=Time`.                                                                                            |
-| `RACE_DURATION_LAPS`                             | `10`                           | integer | Race duration in laps when `RACE_DURATION_TYPE=Laps`.                                                                                               |
-| `RACE_DURATION_TYPE`                             | `Time`                         | enum    | Race duration mode: `Time` or `Laps`.                                                                                                               |
-| `RACE_MIN_WAITING_FOR_PLAYERS_SECONDS`           | `10`                           | integer | The minimum wait to start the race.                                                                                                                 |
-| `RACE_MAX_WAITING_FOR_PLAYERS_SECONDS`           | `60`                           | integer | The maximum wait to start the race; clamped up to min if smaller.                                                                                   |
-| `RACE_MANDATORY_PITSTOP_ENABLED`                 | `false`                        | boolean | Enables a mandatory stop only for timed Race Weekend races longer than 20 minutes.                                                                  |
-| `RACE_MANDATORY_PITSTOP_WINDOW_SECONDS`          | `600`                          | integer | Mandatory-stop pit window; clamped to `1..race duration` when enabled.                                                                              |
-| `RACE_MANDATORY_PITSTOP_REFUEL`                  | `true`                         | boolean | Requires refuelling during the mandatory stop; may be Off together with tyre change.                                                                |
-| `RACE_MANDATORY_PITSTOP_TYRE_CHANGE`             | `true`                         | boolean | Requires a tyre change during the mandatory stop; may be Off together with refuelling.                                                              |
-| `RACE_HOUR`                                      | `16`                           | integer | Race start hour, used for `Race_Weekend`.                                                                                                           |
-| `RACE_MAX_WAIT_TO_BOX_SECONDS`                   | `60`                           | integer | The max time to complete the flying lap and go back to the pit, used for `Race_Weekend`.                                                            |
-| `RACE_MINUTE`                                    | `0`                            | integer | Race start minute, used for `Race_Weekend`.                                                                                                         |
-| `RACE_OVERTIME_WAITING_NEXT_SESSION_SECONDS`     | `10`                           | integer | The waiting time for the next session, used for `Race_Weekend`.                                                                                     |
-| `RACE_TIME_MULTIPLIER`                           | `1`                            | integer | In-game time multiplier, used for `Race_Weekend`.                                                                                                   |
-| `SERVER_LOCAL`                                   | `false`                        | boolean | Pass -no_lobby to the dedicated server.                                                                                                             |
-| `SERVER_EXTRA_PARAMETERS`                        | `empty`                        | string  | Additional executable arguments. Quote multi-word arguments using shell-style quotes. Shell expansion is disabled.                                  |
-| `RACE_START_MODE`                                | `Standing_Grid`                | string  | Standing_Grid, RollingStart_Short or RollingStart_Full on eligible layouts.                                                                         |
-| `FREEROAM_SPAWN`                                 | `Random_spawn_point`           | string  | Distribute arrivals across Eifel parking areas on 0.10.2, or select a park by name.                                                                 |
-| `FREEROAM_TRAFFIC_MODE`                          | `Standard`                     | string  | Standard or Realistic.                                                                                                                              |
-| `FREEROAM_TRAFFIC_QUANTITY`                      | `Medium`                       | string  | Off, Low, Medium or High.                                                                                                                           |
-| `FREEROAM_ENABLE_TRAFFIC_COLLISIONS`             | `true`                         | boolean | Enable collisions with traffic.                                                                                                                     |
-| `FREEROAM_HOUR`                                  | `16`                           | integer | Clock hour (0–23).                                                                                                                                  |
-| `FREEROAM_MINUTE`                                | `0`                            | integer | Clock minute (0–59).                                                                                                                                |
-| `FREEROAM_TIME_MULTIPLIER`                       | `1`                            | integer | Clock speed (1–48).                                                                                                                                 |
-| `FREEROAM_YEAR`                                  | `2024`                         | integer | Start year.                                                                                                                                         |
-| `FREEROAM_MONTH`                                 | `8`                            | integer | Start month.                                                                                                                                        |
-| `FREEROAM_DAY`                                   | `15`                           | integer | Start day.                                                                                                                                          |
-| `EVENT_ASSIST_AUTOMATIC_IGNITION`                | `Free`                         | string  | AutomaticIgnition setting. Free, On or Off.                                                                                                         |
-| `EVENT_ASSIST_AUTOMATIC_GEARBOX`                 | `Free`                         | string  | AutomaticGearbox setting. Free, On or Off.                                                                                                          |
-| `EVENT_ASSIST_AUTOMATIC_PIT_LIMITER`             | `Free`                         | string  | AutomaticPitLimiter setting. Free, On or Off.                                                                                                       |
-| `EVENT_ASSIST_AUTOMATIC_CLUTCH`                  | `Free`                         | string  | AutomaticClutch setting. Free, On or Off.                                                                                                           |
-| `EVENT_ASSIST_AUTOMATIC_CLUTCH_ON_START`         | `Free`                         | string  | AutomaticClutchOnStart setting. Free, On or Off.                                                                                                    |
-| `EVENT_ASSIST_STANDING_START_ASSIST`             | `Free`                         | string  | StandingStartAssist setting. Free, On or Off.                                                                                                       |
-| `EVENT_ASSIST_AUTOMATIC_BLIP`                    | `Free`                         | string  | AutomaticThrottleBlip setting. Free, On or Off.                                                                                                     |
-| `EVENT_ASSIST_AUTOMATIC_LIGHTS`                  | `Free`                         | string  | AutomaticHeadlights setting. Free, On or Off.                                                                                                       |
-| `EVENT_ASSIST_AUTOMATIC_WIPERS`                  | `Free`                         | string  | AutomaticWipers setting. Free, On or Off.                                                                                                           |
-| `EVENT_ASSIST_IDEAL_LINE`                        | `Free`                         | string  | IdealLine setting. Free, On or Off.                                                                                                                 |
-| `EVENT_ASSIST_STABILITY_CONTROL_BYPASS`          | `true`                         | boolean | Allow the full stability range.                                                                                                                     |
-| `EVENT_ASSIST_STABILITY_CONTROL`                 | `0`                            | integer | Fixed stability percentage with bypass disabled (0–100).                                                                                            |
-| `EVENT_ASSIST_DAMAGE_RATE`                       | `100`                          | integer | Damage percentage (0–100).                                                                                                                          |
-| `EVENT_ASSIST_DAMAGE_RATE_BYPASS`                | `true`                         | boolean | Preserve the native profile flag. Damage uses the percentage in both states.                                                                        |
+| Name                                             | Default                        | Type    | Description                                                                                                                    |
+| ------------------------------------------------ | ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ACEVO_FORCE_SOFTWARE_RENDERING`                 | `true`                         | boolean | Render without a GPU using WineD3D and Mesa llvmpipe.                                                                          |
+| `AUTO_START_SERVER`                              | `true`                         | boolean | Start the game on container startup.                                                                                           |
+| `AUTO_UPDATE`                                    | `true`                         | boolean | Update at container startup. Dashboard restarts skip updates.                                                                  |
+| `DASHBOARD_PASSWORD`                             | empty                          | string  | Basic Auth password. Empty allows public access.                                                                               |
+| `DASHBOARD_PORT`                                 | `8090`                         | integer | Dashboard port.                                                                                                                |
+| `DASHBOARD_USER`                                 | `admin`                        | string  | Basic Auth username.                                                                                                           |
+| `LEADERBOARD_ADMIN_PASSWORD`                     | empty                          | string  | Moderation and Discord password. Empty disables admin access.                                                                  |
+| `LEADERBOARD_DISCORD_WEBHOOK_URL`                | empty                          | string  | Track record webhook. The saved URL takes priority.                                                                            |
+| `LEADERBOARD_PASSWORD`                           | empty                          | string  | Viewer password. Empty allows public access.                                                                                   |
+| `LEADERBOARD_PORT`                               | `8091`                         | integer | Leaderboard port. Enable in Compose.                                                                                           |
+| `LEADERBOARD_USER`                               | `viewer`                       | string  | Leaderboard username.                                                                                                          |
+| `PGID`                                           | `0`                            | integer | Host group ID for mounted volumes.                                                                                             |
+| `PUID`                                           | `0`                            | integer | Host user ID for mounted volumes.                                                                                              |
+| `SERVER_LAUNCHER_JSON`                           | `/data/server_launcher.json`   | path    | Launcher config. Environment variables take priority by default.                                                               |
+| `SERVER_ADMIN_PASSWORD`                          | empty                          | string  | Server admin password.                                                                                                         |
+| `SERVER_CYCLE_ENABLED`                           | `true`                         | boolean | Repeat sessions and events when supported.                                                                                     |
+| `SERVER_DRIVER_PASSWORD`                         | empty                          | string  | Driver password.                                                                                                               |
+| `SERVER_ENTRY_LIST_PATH`                         | empty                          | path    | Local entry list (JSON).                                                                                                       |
+| `SERVER_ENTRY_LIST_URL`                          | empty                          | URL     | Remote entry list (JSON).                                                                                                      |
+| `SERVER_HTTP_PORT`                               | `8080`                         | integer | HTTP listing port.                                                                                                             |
+| `SERVER_MAX_PLAYERS`                             | `20`                           | integer | Slots capped at track limit.                                                                                                   |
+| `SERVER_NAME`                                    | `AC EVO Nordschleife Trackday` | string  | Public server name.                                                                                                            |
+| `SERVER_RESULTS_POST_URL`                        | empty                          | string  | Results endpoint (HTTP POST).                                                                                                  |
+| `SERVER_RESULTS_PATH`                            | empty                          | path    | Local results folder.                                                                                                          |
+| `SERVER_SPECTATOR_PASSWORD`                      | empty                          | string  | In-game spectator password.                                                                                                    |
+| `SERVER_TCP_PORT`                                | `9700`                         | integer | TCP game port.                                                                                                                 |
+| `SERVER_TYPE`                                    | `Ranked`                       | enum    | `Ranked` or `Unranked`.                                                                                                        |
+| `SERVER_TUNING_TYPE`                             | `TuningAllowed`                | enum    | `TuningAllowed` or `TuningDenied`.                                                                                             |
+| `SERVER_UDP_PORT`                                | `9700`                         | integer | UDP game port.                                                                                                                 |
+| `STEAM_VALIDATE`                                 | `false`                        | boolean | Verify game files during updates.                                                                                              |
+| `STEAM_AUTH_CODE`                                | empty                          | string  | Steam Guard code if prompted.                                                                                                  |
+| `STEAM_PASSWORD`                                 | empty                          | string  | First login password.                                                                                                          |
+| `STEAM_USERNAME`                                 | empty                          | string  | Steam account name (required).                                                                                                 |
+| `EVENT_BAN_CARS`                                 | empty                          | list    | Exclude [cars](#cars) by full or partial name, e.g. `Ferrari_SF_25,Ferrari_F2004`.                                             |
+| `EVENT_BAN_CAR_CATEGORY`                         | empty                          | list    | Exclude [categories](#car-categories), e.g. `EV,Race`.                                                                         |
+| `EVENT_CARS`                                     | `all`                          | list    | `all` or comma-separated [car names](#cars). Partial names work.                                                               |
+| `EVENT_CAR_CATEGORY`                             | `all`                          | list    | `all` or [categories](#car-categories) by type, era or engine.                                                                 |
+| `EVENT_INITIAL_GRIP`                             | `Optimum`                      | enum    | `Green`, `Fast` or `Optimum`.                                                                                                  |
+| `EVENT_TRACK`                                    | `Nurburgring_Touristenfahrten` | string  | [Track name](#tracks) with underscores.                                                                                        |
+| `EVENT_TYPE`                                     | `Practice`                     | enum    | `Practice`, `Race_Weekend` or `Free_Roam`.                                                                                     |
+| `EVENT_WEATHER`                                  | `Clear`                        | enum    | `Clear`, `Scattered_Clouds`, `Broken_Clouds`, `Overcast`, `Drizzle`, `Rain`, `Heavy_Rain`. Circuit profiles can retain `Damp`. |
+| `EVENT_WEATHER_BEHAVIOUR`                        | `Static`                       | enum    | `Static` or `Dynamic`.                                                                                                         |
+| `PRACTICE_YEAR`                                  | `2024`                         | integer | Practice start year.                                                                                                           |
+| `PRACTICE_MONTH`                                 | `8`                            | integer | Practice start month.                                                                                                          |
+| `PRACTICE_DAY`                                   | `15`                           | integer | Practice start day.                                                                                                            |
+| `PRACTICE_DURATION_MINUTES`                      | `180`                          | integer | Practice duration (minutes).                                                                                                   |
+| `PRACTICE_HOUR`                                  | `14`                           | integer | Practice start hour.                                                                                                           |
+| `PRACTICE_MAX_WAIT_TO_BOX_SECONDS`               | `10`                           | integer | Time to finish the lap and return to the pits.                                                                                 |
+| `PRACTICE_MINUTE`                                | `0`                            | integer | Practice start minute.                                                                                                         |
+| `PRACTICE_OVERTIME_WAITING_NEXT_SESSION_SECONDS` | `10`                           | integer | Delay before the next session.                                                                                                 |
+| `PRACTICE_TIME_MULTIPLIER`                       | `1`                            | integer | In-game clock speed.                                                                                                           |
+| `QUALIFY_YEAR`                                   | `2024`                         | integer | Qualifying start year.                                                                                                         |
+| `QUALIFY_MONTH`                                  | `8`                            | integer | Qualifying start month.                                                                                                        |
+| `QUALIFY_DAY`                                    | `15`                           | integer | Qualifying start day.                                                                                                          |
+| `QUALIFY_DURATION_MINUTES`                       | `10`                           | integer | Qualifying duration (minutes).                                                                                                 |
+| `QUALIFY_HOUR`                                   | `16`                           | integer | Qualifying start hour.                                                                                                         |
+| `QUALIFY_MAX_WAIT_TO_BOX_SECONDS`                | `10`                           | integer | Time to finish the lap and return to the pits.                                                                                 |
+| `QUALIFY_MINUTE`                                 | `0`                            | integer | Qualifying start minute.                                                                                                       |
+| `QUALIFY_OVERTIME_WAITING_NEXT_SESSION_SECONDS`  | `10`                           | integer | Delay before the next session.                                                                                                 |
+| `QUALIFY_TIME_MULTIPLIER`                        | `1`                            | integer | In-game clock speed.                                                                                                           |
+| `WARMUP_YEAR`                                    | `2024`                         | integer | Warmup start year.                                                                                                             |
+| `WARMUP_MONTH`                                   | `8`                            | integer | Warmup start month.                                                                                                            |
+| `WARMUP_DAY`                                     | `15`                           | integer | Warmup start day.                                                                                                              |
+| `WARMUP_DURATION_MINUTES`                        | `5`                            | integer | Warmup duration (minutes).                                                                                                     |
+| `WARMUP_HOUR`                                    | `16`                           | integer | Warmup start hour.                                                                                                             |
+| `WARMUP_MAX_WAIT_TO_BOX_SECONDS`                 | `10`                           | integer | Time to finish the lap and return to the pits.                                                                                 |
+| `WARMUP_MINUTE`                                  | `0`                            | integer | Warmup start minute.                                                                                                           |
+| `WARMUP_OVERTIME_WAITING_NEXT_SESSION_SECONDS`   | `10`                           | integer | Delay before the next session.                                                                                                 |
+| `WARMUP_TIME_MULTIPLIER`                         | `1`                            | integer | In-game clock speed.                                                                                                           |
+| `RACE_YEAR`                                      | `2024`                         | integer | Race start year.                                                                                                               |
+| `RACE_MONTH`                                     | `8`                            | integer | Race start month.                                                                                                              |
+| `RACE_DAY`                                       | `15`                           | integer | Race start day.                                                                                                                |
+| `RACE_DURATION_MINUTES`                          | `25`                           | integer | Race length in minutes for `RACE_DURATION_TYPE=Time`.                                                                          |
+| `RACE_DURATION_LAPS`                             | `10`                           | integer | Lap count for `RACE_DURATION_TYPE=Laps`.                                                                                       |
+| `RACE_DURATION_TYPE`                             | `Time`                         | enum    | `Time` or `Laps`.                                                                                                              |
+| `RACE_MIN_WAITING_FOR_PLAYERS_SECONDS`           | `10`                           | integer | Minimum pre-race wait.                                                                                                         |
+| `RACE_MAX_WAITING_FOR_PLAYERS_SECONDS`           | `60`                           | integer | Maximum pre-race wait, never below the minimum.                                                                                |
+| `RACE_MANDATORY_PITSTOP_ENABLED`                 | `false`                        | boolean | Require a stop for timed races over 20 minutes.                                                                                |
+| `RACE_MANDATORY_PITSTOP_WINDOW_SECONDS`          | `600`                          | integer | Pit window (1 second to race duration).                                                                                        |
+| `RACE_MANDATORY_PITSTOP_REFUEL`                  | `true`                         | boolean | Require refuelling.                                                                                                            |
+| `RACE_MANDATORY_PITSTOP_TYRE_CHANGE`             | `true`                         | boolean | Require a tyre change. Both services may be off.                                                                               |
+| `RACE_HOUR`                                      | `16`                           | integer | Race start hour.                                                                                                               |
+| `RACE_MAX_WAIT_TO_BOX_SECONDS`                   | `60`                           | integer | Time to finish the lap and return to the pits.                                                                                 |
+| `RACE_MINUTE`                                    | `0`                            | integer | Race start minute.                                                                                                             |
+| `RACE_OVERTIME_WAITING_NEXT_SESSION_SECONDS`     | `10`                           | integer | Delay before the next session.                                                                                                 |
+| `RACE_TIME_MULTIPLIER`                           | `1`                            | integer | In-game clock speed.                                                                                                           |
+| `SERVER_LOCAL`                                   | `false`                        | boolean | Skip lobby registration with `-no_lobby`.                                                                                      |
+| `SERVER_EXTRA_PARAMETERS`                        | `empty`                        | string  | Launch arguments. Quote values with spaces. No shell expansion.                                                                |
+| `RACE_START_MODE`                                | `Standing_Grid`                | string  | `Standing_Grid`, `RollingStart_Short` or `RollingStart_Full`. Rolling starts require a supported layout.                       |
+| `FREEROAM_SPAWN`                                 | `Random_spawn_point`           | string  | Random parking area or a fixed spot such as `Adenau`.                                                                          |
+| `FREEROAM_TRAFFIC_MODE`                          | `Standard`                     | string  | `Standard` or `Realistic`.                                                                                                     |
+| `FREEROAM_TRAFFIC_QUANTITY`                      | `Medium`                       | string  | `Off`, `Low`, `Medium` or `High`.                                                                                              |
+| `FREEROAM_ENABLE_TRAFFIC_COLLISIONS`             | `true`                         | boolean | Enable collisions with traffic.                                                                                                |
+| `FREEROAM_HOUR`                                  | `16`                           | integer | Start hour (0-23).                                                                                                             |
+| `FREEROAM_MINUTE`                                | `0`                            | integer | Start minute (0-59).                                                                                                           |
+| `FREEROAM_TIME_MULTIPLIER`                       | `1`                            | integer | Clock speed (1-48).                                                                                                            |
+| `FREEROAM_YEAR`                                  | `2024`                         | integer | Start year.                                                                                                                    |
+| `FREEROAM_MONTH`                                 | `8`                            | integer | Start month.                                                                                                                   |
+| `FREEROAM_DAY`                                   | `15`                           | integer | Start day.                                                                                                                     |
+| `EVENT_ASSIST_AUTOMATIC_IGNITION`                | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_GEARBOX`                 | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_PIT_LIMITER`             | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_CLUTCH`                  | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_CLUTCH_ON_START`         | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_STANDING_START_ASSIST`             | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_BLIP`                    | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_LIGHTS`                  | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_AUTOMATIC_WIPERS`                  | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_IDEAL_LINE`                        | `Free`                         | string  | `Free`, `On` or `Off`.                                                                                                         |
+| `EVENT_ASSIST_STABILITY_CONTROL_BYPASS`          | `true`                         | boolean | Allow the full stability control range.                                                                                        |
+| `EVENT_ASSIST_STABILITY_CONTROL`                 | `0`                            | integer | Fixed stability (0-100%) with bypass off.                                                                                      |
+| `EVENT_ASSIST_DAMAGE_RATE`                       | `100`                          | integer | Damage (0-100%).                                                                                                               |
+| `EVENT_ASSIST_DAMAGE_RATE_BYPASS`                | `true`                         | boolean | Profile flag. Damage percentage always applies.                                                                                |
 
 ## Car Categories
 
-Use these strings for the environment variable `EVENT_CAR_CATEGORY`.<br/>
-You can set multiple car categories separated by commas, like `EVENT_CAR_CATEGORY=Road,Track`.
+Separate categories with commas, e.g. `EVENT_CAR_CATEGORY=Road,Track`.
 
 | Name      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -282,8 +263,7 @@ You can set multiple car categories separated by commas, like `EVENT_CAR_CATEGOR
 
 ## Cars
 
-Use these strings for the environment variable `EVENT_CARS`.<br/>
-You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_Trueno_Edition,Porsche_911_GT3_R_Rennsport_992_Unrestricted`.
+Separate cars with commas, e.g. `EVENT_CARS=Toyota_GR86_Trueno_Edition,Porsche_911_GT3_R_Rennsport_992_Unrestricted`.
 
 | Name                                                          | Description                                                     | Score |
 | ------------------------------------------------------------- | --------------------------------------------------------------- | ----- |
@@ -399,23 +379,13 @@ You can set multiple cars separated by commas, like `EVENT_CARS=Toyota_GR86_True
 | `Volkswagen_Golf_8_GTI`                                       | Volkswagen Golf 8 GTI - Clubsport                               | 10.6  |
 | `Volkswagen_Golf_8_R`                                         | Volkswagen Golf 8 R - Standard                                  | 9.8   |
 
-## AI traffic fix
-
-The server runs a patched copy of the Steam executable to work around [AI traffic crashes](https://github.com/zino1337/acevo-server/issues/15). The original stays intact. The image verifies both files by SHA-256 on every start and automatic retry. Supported builds are `0.10.0+release.105`, `0.10.1+release.112` and `0.10.2+release.122`.
-
-An unrecognized Steam update or a failed check blocks game startup. The dashboard stays available. To keep a working installation while waiting for an updated image, set `AUTO_UPDATE=false` **before** restarting the container and avoid manual Steam updates. If Steam has already updated, use an image that supports the new build or restore a matching backup.
-
-For every future release, follow the [dedicated server verification checklist](docs/server-release.md). Review the patch against the new Steam executable, register both hashes in `scripts/server_patch.py`, generate fresh profiles with the official launcher and compare both payloads. Start the patched server natively and verify the actual process, slots and ports on a test server before rollout. Never launch the original as a fallback.
-
 ## Tracks
 
-AC EVO 0.10.1 and 0.10.2 support an experimental maximum of 500 slots on `Eifel_Freeroam`. Set `SERVER_MAX_PLAYERS=250` for a 250-slot session. The dashboard and launcher follow the installed Free Roam event capacity. The 0.10.0 catalog allows 24. Join from the multiplayer browser’s **Free Roam** tab.
+Set `EVENT_TRACK` to a name from the table. `SERVER_MAX_PLAYERS` cannot exceed the track limit.
 
-On 0.10.2, new Free Roam sessions use **Random spawn point** by default. The game distributes joining drivers across parking areas. Set `FREEROAM_SPAWN=Random_spawn_point` to select this explicitly or use a name such as `Adenau`. Saved park names keep their original positions. Earlier builds default to `Touristenfahrten`.
+Eifel Free Roam - For 250 slots, set `EVENT_TYPE=Free_Roam`, `EVENT_TRACK=Eifel_Freeroam` and `SERVER_MAX_PLAYERS=250`.
 
-Use these underscore tokens for the environment variable `EVENT_TRACK`.
-All 35 Race Weekend layouts in build 27201407 support rolling starts.
-`SERVER_MAX_PLAYERS` is downscaled to the selected track maximum if it is configured too high.
+Spawn - Use `FREEROAM_SPAWN=Random_spawn_point` (default) or set a fixed location with `FREEROAM_SPAWN=Adenau`.
 
 | Name                                          | Track                         | Layout           | Max Players Practice | Max Players Race Weekend |
 | --------------------------------------------- | ----------------------------- | ---------------- | -------------------- | ------------------------ |
@@ -458,20 +428,13 @@ All 35 Race Weekend layouts in build 27201407 support rolling starts.
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for more details.
+[MIT License](LICENSE)
 
 ## Contributing
 
-Contributions are welcome!<br/>
-Small, focused changes are preferred so they are easy to review and test.<br/>
-For small fixes, fork the repo, create a branch, and open a pull request.<br/>
-For larger changes, open an issue first to align on the change.<br/>
-Before opening a pull request, run:
+Keep pull requests focused. Open an issue before large changes. Run both commands before submitting.
 
 ```bash
 npm run format
 npm run check
 ```
-
-CI runs the same formatting checks and tests before merge.<br/>
-Large unreviewable changes, especially AI slop, will be rejected.
