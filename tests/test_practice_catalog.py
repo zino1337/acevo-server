@@ -18,7 +18,7 @@ from dashboard.leaderboard_http import LeaderboardServer
 from dashboard.leaderboard_log import GameLog
 from dashboard.practice_results import PracticeResults, model_lookup
 from scripts import kspkg
-from test_practice_replay import ASSIGN, CURRENT, LEFT, MODEL, SEASON, TEMPLATE, replay
+from test_practice_replay import ASSIGN, BLOCK, CID, CURRENT, LAP, LEFT, MODEL, SEASON, TEMPLATE, VEHICLE, replay
 
 BUNDLED = Path(__file__).resolve().parents[1] / "scripts/mappings/cars.json"
 
@@ -142,6 +142,9 @@ class CatalogTests(unittest.TestCase):
                     {"url": "https://discord.com/api/webhooks/123/example", "announce_first": True},
                     wait=True,
                 )
+                self.check_live_session([*source, mod], board, db, api, public, send)
+                board.submit("reset", ("Suzuka", "East"), wait=True)
+                send.reset_mock()
                 results = PracticeResults(root, board.submit)
                 reader = GameLog(board.submit)
                 reader.results = results
@@ -159,7 +162,7 @@ class CatalogTests(unittest.TestCase):
                     (driver,) = get(api + "/api/server/live")["drivers"]
                     self.assertEqual(driver["car"], runtime, preset)
                     replay(reader, LEFT)
-                    # Current all-cars sessions supply the matching model at export.
+                    # A session without live model events can still use the export.
                     ms = 51351 - i
                     player = str(10001 + i)
                     event = (
@@ -190,3 +193,47 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(send.call_count, len(expected))
                 for call, (_, label, _) in zip(send.call_args_list, expected):
                     self.assertIn(label, call.args[1])
+
+    def check_live_session(self, cars, board, db, api, public, send):
+        reader = GameLog(board.submit)
+        expected = []
+        live.reset()
+        replay(reader, SEASON)
+        # Interleave joins and bests. Everyone has the same name and number.
+        # Check both APIs and the database while the session is still running.
+        joined = {}
+        verdicts = []
+        for i, car in enumerate(reversed(cars)):
+            runtime = car["runtime_name"]
+            player = str(10001 + i)
+            cid = f"{10 + i:016x}-{20 + i:016x}"
+            join = VEHICLE.replace(b"ks_ktm_x_bow_gt2", runtime.encode()) + ASSIGN
+            replay(reader, join.replace(CID, cid.encode()).replace(b"10001", player.encode()))
+            joined[cid] = runtime
+            ms = 51351 - len(cars) + 1 + i
+            lap = LAP.replace(CID, cid.encode()).replace(b"00:51.351", f"00:{ms // 1000:02}.{ms % 1000:03}".encode())
+            block = (
+                BLOCK.replace(b"a: 10\n", f"a: {10 + i}\n".encode())
+                .replace(b"b: 20\n", f"b: {20 + i}\n".encode())
+                .replace(b"51351", str(ms).encode())
+            )
+            verdicts.append(lap + block)
+            expected.append((player, runtime, car["display_name"].partition(" - ")[0], ms))
+        snapshot = get(api + "/api/server/live")
+        self.assertEqual(snapshot["players"], len(expected))
+        self.assertEqual({d["car_id"]: d["car"] for d in snapshot["drivers"]}, joined)
+        for verdict in reversed(verdicts):
+            replay(reader, verdict)
+        board.submit("name", "Test", wait=True)
+        with closing(sqlite3.connect(db)) as sql:
+            self.assertEqual(
+                sql.execute("select player_id,car_model,car_name,lap_ms from bests order by lap_ms desc").fetchall(),
+                list(reversed(expected)),
+            )
+        rows = get(public + "/api/leaderboard")["layouts"][0]["entries"]
+        self.assertEqual([(r["car"], r["lap_ms"]) for r in rows], [(label, ms) for _, _, label, ms in expected])
+        self.assertFalse(reader.pending)
+        board.discord.sender.submit(lambda: None).result()
+        self.assertEqual(send.call_count, len(cars))
+        for call, (_, _, label, _) in zip(send.call_args_list, reversed(expected)):
+            self.assertIn(label, call.args[1])

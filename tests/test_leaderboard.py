@@ -209,7 +209,7 @@ class RecordsTests(unittest.TestCase):
             "ks_audi_r8_lms_gt3_evo_2": "Audi R8 LMS GT3 Evo II",
             "custom_club_gt4": "Custom Club GT4",
         }
-        with sqlite3.connect(self.db) as db:
+        with contextlib.closing(sqlite3.connect(self.db)) as db, db:
             for model in names:
                 db.execute(
                     "INSERT INTO bests(track,layout,player_id,car_model,nickname,car_name,is_mod,lap_ms) "
@@ -279,7 +279,8 @@ class RecordsTests(unittest.TestCase):
 
         log = Path(self.tmp.name) / "server.log"
         with (
-            sqlite3.connect(self.db) as other,
+            contextlib.closing(sqlite3.connect(self.db)) as other,
+            other,
             patch.object(server_control, "standings", self.board),
             patch.object(server_control, "_write_stdout") as output,
         ):

@@ -26,6 +26,12 @@ LEFT = next(l for l in CURRENT.splitlines(keepends=True) if b"disconnectCar" in 
 BLOCK = CURRENT[CURRENT.index(b"[2026-12-18 00:42:06.627]") : CURRENT.index(LEFT)]
 CID = b"000000000000000a-0000000000000014"
 KTM = "ks_ktm_x_bow_gt2"
+# Native vehicle event from release.122, with the IDs of the recorded KTM lap.
+VEHICLE = (
+    b"[2026-12-18 00:39:46.607] [server] [info] [C:2|G:0] [ServerVehicleSystem]["
+    + CID
+    + b"] model=ks_ktm_x_bow_gt2 user=[10001]\n"
+)
 TEMPLATE = (FIXTURES / "practice-result.json").read_bytes()
 
 
@@ -54,6 +60,64 @@ class PracticeReplayTests(unittest.TestCase):
         self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
         self.assertEqual(live.snapshot()["drivers"][0]["car"], KTM)
         self.assertNotIn("10001", json.dumps(live.snapshot()))
+
+    def test_issue_19_live_before_lap_and_record_before_disconnect(self):
+        replay(self.reader, SEASON + b"".join(CURRENT.splitlines(True)[:2]) + VEHICLE)
+        self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+        replay(self.reader, ASSIGN + LAP)
+        (driver,) = live.snapshot()["drivers"]
+        self.assertEqual((driver["car"], driver["last_lap_ms"]), (KTM, 51351))
+        self.assertNotIn("10001", json.dumps(driver))
+        self.assertFalse(self.saved)
+        replay(self.reader, BLOCK + VEHICLE + BLOCK)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+        self.assertFalse(self.reader.pending)
+        replay(self.reader, LEFT)
+        self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
+    def test_vehicle_matches_only_the_current_car_and_player(self):
+        other = b"000000000000000b-0000000000000015"
+        second = ASSIGN.replace(CID, other).replace(b"10001", b"10002")
+        model = (
+            VEHICLE.replace(CID, other.replace(b"-", b""))
+            .replace(b"10001", b"10002")
+            .replace(KTM.encode(), b"ks_abarth_695_biposto")
+        )
+        replay(self.reader, SEASON + VEHICLE + second + ASSIGN + LAP + BLOCK)
+        verdict = BLOCK.replace(b"a: 10", b"a: 11").replace(b"b: 20", b"b: 21")
+        replay(self.reader, verdict + model)
+        self.assertEqual(
+            {d["car_id"]: d["car"] for d in live.snapshot()["drivers"]},
+            {CID.decode(): KTM, other.decode(): "ks_abarth_695_biposto"},
+        )
+        self.assertEqual([row[2:4] for row in self.saved], [("10001", KTM), ("10002", "ks_abarth_695_biposto")])
+        replay(self.reader, LEFT + ASSIGN.replace(b"10001", b"10003") + VEHICLE + BLOCK)
+        self.assertEqual(len(self.saved), 2)
+        self.assertEqual([d["car"] for d in live.snapshot()["drivers"] if d["car_id"] == CID.decode()], [""])
+
+    def test_vehicle_conflict_and_unrecognized_events_cannot_publish(self):
+        for event in (
+            VEHICLE + VEHICLE.replace(KTM.encode(), b"ks_other"),
+            VEHICLE.replace(b"[server]", b"[network]"),
+            VEHICLE.replace(b"[info]", b"[trace]"),
+            VEHICLE.replace(b"model=", b"other="),
+            VEHICLE.replace(b"user=[10001]", b"user=[]"),
+            VEHICLE.replace(KTM.encode(), b""),
+        ):
+            with self.subTest(event=event):
+                replay(self.reader, SEASON + ASSIGN + event + LAP + BLOCK)
+                self.assertFalse(self.saved)
+                self.assertEqual(live.snapshot()["drivers"][0]["car"], "")
+
+    def test_zero_guid_half_requires_an_exact_match(self):
+        # A local KTM client received PGUID { b: 207 } from the game.
+        cid = b"0000000000000000-00000000000000cf"
+        block = BLOCK.replace(b"    a: 10\n", b"").replace(b"b: 20", b"b: 207")
+        for other in (CID, b"000000000000000a-00000000000000cf"):
+            replay(self.reader, SEASON + (VEHICLE + ASSIGN + LAP).replace(CID, other) + block)
+            self.assertFalse(self.saved)
+        replay(self.reader, SEASON + (VEHICLE + ASSIGN + LAP).replace(CID, cid) + block)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
 
     def test_disconnect_zero_players_and_reused_id_invalidate_pending(self):
         for end in (

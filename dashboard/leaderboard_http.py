@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,9 @@ _ADMIN = {"/api/admin/login", "/api/admin/remove", "/api/admin/reset", "/api/adm
 
 
 class LeaderboardServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR also permits taking over a running dashboard's port.
+    allow_reuse_address = sys.platform != "win32"
+
     def __init__(self, address, board, user, password, admin):
         self.board = board
         self.user, self.password, self.admin = user, password, admin

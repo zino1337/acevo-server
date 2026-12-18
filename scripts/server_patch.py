@@ -1,4 +1,4 @@
-"""Work around the AC EVO 0.10 AI traffic crash (exit code 3, issue #15).
+"""Verified server fixes for AI traffic (#15) and vehicle attribution (#19).
 
 Every AI car stores the first and last index of the path points it has reserved. The
 constructor leaves both fields uninitialized. A car that plans a lane change while it
@@ -58,6 +58,26 @@ def traffic_edits(
     )
 
 
+def vehicle_log_122() -> tuple[Edit, ...]:
+    # ServerVehicleSystem already resolves the installed CarContentData before
+    # creating the results entry. Keep that pointer in the saved register R14
+    # instead of RBX (reused before logging). Its old value is dead at this point.
+    # Both original string reads still use the same object and offsets.
+    return (
+        Edit(0xAB189B, bytes.fromhex("488bd8"), bytes.fromhex("4c8bf0")),
+        Edit(0xAB190C, bytes.fromhex("488b5368"), bytes.fromhex("498b5668")),
+        Edit(0xAB1936, bytes.fromhex("488b5358"), bytes.fromhex("498b5658")),
+        # Replace the duplicate first name argument with the content name.
+        # The separate "Car [id] #N for driver ..." assignment stays unchanged.
+        Edit(0xAB1B09, bytes.fromhex("4d8b7510"), bytes.fromhex("4d8b7640")),
+        Edit(
+            0x203ED88,
+            b"[C:{}|G:{}] [ServerVehicleSystem][{}] Creating Car ({} {}\t{})",
+            b"[C:{0}|G:{1}] [ServerVehicleSystem][{2}] model={3} user=[{5}]",
+        ),
+    )
+
+
 BUILDS = {
     "e9140b4beedd9353bbe9550041d486e9c3cef1002ee1766f08801b374c7a4390": Build(
         name="0.10.0+release.105",
@@ -84,14 +104,15 @@ BUILDS = {
     "32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372": Build(
         name="0.10.2+release.122",
         random_spawn=True,
-        patched_sha256="acc7c0cac59ae01a8c1a0bfbe3b81724f6677ef49e65b20708dd473ed7b81d52",
+        patched_sha256="da70db98740bf0da18d615bd2e6bd34bc97cadec8165248d495b2a4684891ae2",
         edits=traffic_edits(
             constructor=0xC8C3CF,
             trim=0xCAF662,
             lane_change=0xCCDCB2,
             original_call="e8de0641ff90",
             removal=0xCC904B,
-        ),
+        )
+        + vehicle_log_122(),
     ),
 }
 

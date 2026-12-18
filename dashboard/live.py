@@ -18,6 +18,7 @@ _LAP_TIME = re.compile(r"^(\d+):(\d+)\.(\d+)$")
 _lock = threading.Lock()
 _drivers: dict[str, dict] = {}
 _owners: dict[str, int] = {}
+_conflicts: set[str] = set()
 _players = 0
 _generation = 0
 
@@ -54,8 +55,25 @@ def _assignment(car_id, player, *, model_only=False):
             if model_only:
                 return None
             _drivers.pop(key, None)
+            _conflicts.discard(key)
         _owners[key] = owner
     return _entry(car_id)
+
+
+def _model(car_id, player, model):
+    driver = _assignment(car_id, player, model_only=True)
+    if driver is None:
+        return
+    key = events.key(car_id)
+    if driver["car"] and driver["car"] != model:
+        _conflicts.add(key)
+    driver["car"] = "" if key in _conflicts else model
+
+
+def _clear():
+    _drivers.clear()
+    _owners.clear()
+    _conflicts.clear()
 
 
 def consume_line(line: bytes | str, generation: int | None = None) -> None:
@@ -73,16 +91,15 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
         if line.endswith(
             ("[server] [info] Season Definition", "[server] [info] Restart Season")
         ) or events.session_start(line.partition("[gameplay] [info] ")[2]):
-            _drivers.clear()
-            _owners.clear()
+            _clear()
             _players = 0
         elif (hit := events.CONNECT.search(line)) is not None:
             _assignment(hit[1], hit[3])["name"] = hit[2].strip()
             _players = max(_players, sum(bool(driver["name"]) for driver in _drivers.values()))
-        elif (hit := events.MODEL.search(line)) is not None:
-            driver = _assignment(hit[3], hit[1], model_only=True)
-            if driver is not None:
-                driver["car"] = hit[2]
+        elif hit := events.VEHICLE.fullmatch(line.partition("[server] [info] ")[2]):
+            _model(hit[1], hit[3], hit[2])
+        elif hit := events.MODEL.search(line):
+            _model(hit[3], hit[1], hit[2])
         elif (hit := events.ASSIGNED.search(line)) is not None:
             driver = _assignment(hit[1], hit[4])
             driver["number"] = int(hit.group(2))
@@ -100,20 +117,19 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
         elif (hit := events.LEFT.search(line) or events.DISCONNECT.search(line)) is not None:
             _drivers.pop(events.key(hit.group(1)), None)
             _owners.pop(events.key(hit[1]), None)
+            _conflicts.discard(events.key(hit[1]))
             _players = min(_players, len(_drivers))
         elif (hit := events.PLAYERS.search(line)) is not None:
             _players = int(hit.group(1))
             if _players == 0:
-                _drivers.clear()
-                _owners.clear()
+                _clear()
 
 
 def reset() -> int:
     """Clear state and return a token for the next server-output stream."""
     global _generation, _players
     with _lock:
-        _drivers.clear()
-        _owners.clear()
+        _clear()
         _players = 0
         _generation += 1
         return _generation
@@ -121,7 +137,8 @@ def reset() -> int:
 
 def snapshot() -> dict:
     with _lock:
-        drivers = [dict(driver) for driver in _drivers.values()]
+        # A vehicle event can precede its driver. Keep it private until assigned.
+        drivers = [dict(driver) for driver in _drivers.values() if driver["name"] or driver["laps"]]
         players = _players
     drivers.sort(key=lambda driver: (driver["best_lap_ms"] is None, driver["best_lap_ms"] or 0, driver["name"]))
     return {"players": players, "drivers": drivers}

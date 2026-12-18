@@ -29,8 +29,11 @@ def _verdicts(lines):
             path.pop()
             if not path:
                 complete = "lap_ms" in fields or not fields.get("best_data")
-                if complete and "a" in fields and "b" in fields and fields.get("best_seen"):
-                    results.append((f"{fields['a']:016x}{fields['b']:016x}", fields.get("lap_ms", 0)))
+                # Protobuf text can omit a zero half of a GUID. Require an exact
+                # 128-bit assignment match below, never a partial ID lookup.
+                a, b = fields.get("a", 0), fields.get("b", 0)
+                if complete and (a or b) and fields.get("best_seen"):
+                    results.append((f"{a:016x}{b:016x}", fields.get("lap_ms", 0)))
                 fields = {}
         else:
             field = _FIELD.fullmatch(line)
@@ -253,6 +256,8 @@ class GameLog:
                 self._assign(events.key(hit[1]), hit[2], hit[3])
             elif hit := events.ASSIGNED.fullmatch(msg):
                 self._assign(events.key(hit[1]), hit[3], hit[4])
+            elif hit := events.VEHICLE.fullmatch(msg):
+                self._model(events.key(hit[1]), hit[3], hit[2])
             elif hit := events.LEFT.match(msg) or events.DISCONNECT.search(msg):
                 self._defer(events.key(hit[1]))
                 self._remove(events.key(hit[1]))

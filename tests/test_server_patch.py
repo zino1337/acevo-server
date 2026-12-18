@@ -79,18 +79,18 @@ class ServerPatchTests(unittest.TestCase):
             ),
             "32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372": (
                 "0.10.2+release.122",
-                "acc7c0cac59ae01a8c1a0bfbe3b81724f6677ef49e65b20708dd473ed7b81d52",
+                "da70db98740bf0da18d615bd2e6bd34bc97cadec8165248d495b2a4684891ae2",
             ),
         }
         self.assertEqual(known.keys(), server_patch.BUILDS.keys())
         for digest, expected in known.items():
             build = server_patch.BUILDS[digest]
             self.assertEqual((build.name, build.patched_sha256), expected)
-            self.assertEqual(len(build.edits), 4)
+            self.assertEqual(len(build.edits), 9 if build.name == "0.10.2+release.122" else 4)
 
     def test_release_122_branches_rejoin_the_reviewed_cleanup_paths(self):
         build = server_patch.BUILDS["32dd63bc07422ffed83ae62ca6800f7b69cb7fe3d981628a61c0596b9b3cc372"]
-        constructor, trim, lane, removal = build.edits
+        constructor, trim, lane, removal = build.edits[:4]
         self.assertEqual(constructor.offset + len(constructor.patched), 0xC8C3EB)
         self.assertEqual(trim.offset + 18 + int.from_bytes(trim.patched[14:18], "little", signed=True), 0xCAF751)
         self.assertEqual(lane.offset + 6 + int.from_bytes(lane.patched[2:], "little", signed=True), 0xCCDAE6)
