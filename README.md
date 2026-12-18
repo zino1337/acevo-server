@@ -98,7 +98,7 @@ Open `http://<host>:8091` to filter best laps by driver, track or car.
 
 <a href="docs/leaderboard.png"><img src="docs/leaderboard.png" alt="Practice leaderboard with driver, track and car filters. Open the full-size preview." width="480" /></a>
 
-- Practice saves confirmed personal bests as soon as the driver and car are identified. Leave `SERVER_RESULTS_PATH` empty to recover missing car details from the session results.
+- Leave `SERVER_RESULTS_PATH` empty to save laps at session end when the live log omits the car model.
 - Access is public by default. Set `LEADERBOARD_PASSWORD` to require login (default user `viewer`).
 - Admins need `LEADERBOARD_ADMIN_PASSWORD` to delete times or reset a leaderboard.
 - Discord alerts - Set a webhook URL in Dashboard → Advanced → Discord settings.

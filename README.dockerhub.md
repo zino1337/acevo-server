@@ -92,7 +92,7 @@ Set `SERVER_TCP_PORT` and `SERVER_UDP_PORT` to the **same port number** in `.env
 Uncomment port `8091` in Compose and run `docker compose up -d`.
 Open `http://<host>:8091` to filter best laps by driver, track or car.
 
-- Practice saves confirmed personal bests as soon as the driver and car are identified. Leave `SERVER_RESULTS_PATH` empty to recover missing car details from the session results.
+- Leave `SERVER_RESULTS_PATH` empty to save laps at session end when the live log omits the car model.
 - Access is public by default. Set `LEADERBOARD_PASSWORD` to require login (default user `viewer`).
 - Admins need `LEADERBOARD_ADMIN_PASSWORD` to delete times or reset a leaderboard.
 - Discord alerts - Set a webhook URL in Dashboard → Advanced → Discord settings.
