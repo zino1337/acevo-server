@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -31,6 +32,28 @@ VEHICLE = (
     b"[2026-12-18 00:39:46.607] [server] [info] [C:2|G:0] [ServerVehicleSystem]["
     + CID
     + b"] model=ks_ktm_x_bow_gt2 user=[10001]\n"
+)
+NAMED_LAP = b"[2026-12-19 15:04:11.221] [gameplay] [debug] [Leaderboard]: lap 61755 ms for Example Driver\n"
+BARE_LAP = b"Leaderboard: lap 61755 ms for Example Driver\n"
+REPORTED_CID = b"456ddaf15a63cbc1-1377674a1037af8e"
+REPORTED_PLAYER = b"76561198310566161"
+REPORTED_VEHICLE = (
+    b"[2026-12-19 13:42:06.893] [server] [info] [C:1|G:0] [ServerVehicleSystem]["
+    + REPORTED_CID
+    + b"] model=ks_porsche_992_gt3_cup user=["
+    + REPORTED_PLAYER
+    + b"]\n"
+)
+REPORTED_ASSIGN = (
+    b"[2026-12-19 13:42:06.893] [server] [info] Car ["
+    + REPORTED_CID
+    + b"] #632 for driver Example Driver ["
+    + REPORTED_PLAYER
+    + b"]\n"
+)
+REPORTED_LAPS = b"".join(
+    b"[2026-12-19 13:43:30.687] [gameplay] [info] New lap carId " + REPORTED_CID + b": " + lap + b"\n"
+    for lap in (b"00:59.184", b"01:18.666", b"06:44.133")
 )
 TEMPLATE = (FIXTURES / "practice-result.json").read_bytes()
 
@@ -74,6 +97,227 @@ class PracticeReplayTests(unittest.TestCase):
         self.assertFalse(self.reader.pending)
         replay(self.reader, LEFT)
         self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
+    def test_live_lap_fallback_without_verdicts(self):
+        replay(self.reader, SEASON + (VEHICLE + ASSIGN + LAP) * 3)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+        self.assertFalse(self.reader.pending)
+        self.assertIn("missing verdict after three laps", self.reader.diagnostics)
+
+    def test_live_lap_fallback_on_disconnect(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP)
+        self.assertFalse(self.saved)
+        replay(self.reader, LEFT)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+        self.assertFalse(self.reader.live_bests)
+
+    def test_live_lap_fallback_uses_the_fastest_lap(self):
+        slow = LAP.replace(b"00:51.351", b"01:43.407")
+        fast = LAP.replace(b"00:51.351", b"00:49.100")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + slow + LAP + fast + LAP)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 49100)])
+
+    def test_reported_session_has_valid_attribution_and_fallback_best(self):
+        lines = (
+            REPORTED_VEHICLE
+            + REPORTED_ASSIGN
+            + b"[2026-12-19 13:42:31.507] [gameplay] [error] Couldn't create lap from opensplits (carId "
+            + REPORTED_CID
+            + b"): Splitcollection 1/3, split times: 2, \n"
+            + REPORTED_LAPS
+        )
+        replay(self.reader, SEASON + lines)
+        self.assertEqual(
+            self.saved,
+            [
+                (
+                    "Suzuka",
+                    "East",
+                    REPORTED_PLAYER.decode(),
+                    "ks_porsche_992_gt3_cup",
+                    "Example Driver",
+                    59184,
+                )
+            ],
+        )
+
+    def test_named_leaderboard_lap_is_published_on_disconnect(self):
+        driver = b"Example Driver"
+        assignment = ASSIGN.replace(b"Example Driver", driver)
+        lap = NAMED_LAP.replace(b"Example Driver", driver)
+        replay(self.reader, SEASON + VEHICLE + assignment + lap)
+        self.assertFalse(self.saved)
+        replay(self.reader, LEFT)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, driver.decode(), 61755)])
+        self.assertFalse(self.reader.named_bests)
+
+    def test_named_leaderboard_lap_before_assignment_is_deferred(self):
+        replay(self.reader, SEASON + NAMED_LAP + VEHICLE + ASSIGN)
+        self.assertFalse(self.saved)
+        replay(self.reader, LEFT)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 61755)])
+
+    def test_bare_leaderboard_lap_line_is_parsed(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + BARE_LAP + LEFT)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 61755)])
+
+    def test_three_named_leaderboard_laps_trigger_fallback(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + NAMED_LAP * 3)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 61755)])
+
+    def test_readable_verdict_beats_named_leaderboard_lap(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + NAMED_LAP + BLOCK)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+
+    def test_named_leaderboard_lap_needs_a_unique_driver(self):
+        other = ASSIGN.replace(CID, b"000000000000000b-0000000000000015")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + other + NAMED_LAP * 3 + LEFT)
+        self.assertFalse(self.saved)
+
+    def test_named_leaderboard_lap_rechecks_unique_driver_before_publish(self):
+        other = ASSIGN.replace(CID, b"000000000000000b-0000000000000015").replace(b"10001", b"10002")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + NAMED_LAP + other)
+        replay(self.reader, LEFT)
+        self.assertFalse(self.saved)
+
+    def test_live_lap_fallback_needs_both_driver_and_model(self):
+        for join in (VEHICLE, ASSIGN):
+            with self.subTest(join=join):
+                reader = GameLog(lambda op, data: self.saved.append(data) if op == "best" else None)
+                replay(reader, SEASON + join + LAP * 3)
+                self.assertFalse(self.saved)
+
+    def test_live_lap_fallback_rejects_conflicting_attribution(self):
+        changed = VEHICLE.replace(b"10001", b"10002")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP + changed + LAP * 2)
+        self.assertFalse(self.saved)
+
+    def test_readable_verdict_keeps_live_laps_out(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP + BLOCK + LAP * 2)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+
+    def test_live_lap_fallback_reaches_the_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db = root / "test.sqlite3"
+            with closing(Standings(db, "Test", False)) as board, patch.object(server_control, "standings", board):
+                with (
+                    patch.object(server_control, "_active_reader", None),
+                    patch.object(server_control, "_write_stdout"),
+                ):
+                    reader = server_control._new_reader()
+                    proc = type("Process", (), {"stdout": io.BytesIO(SEASON + (VEHICLE + ASSIGN + LAP) * 3)})()
+                    server_control._tee_output(proc, root / "log", reader=reader)
+                    board.submit("name", "Test", wait=True)
+                with closing(sqlite3.connect(db)) as sql:
+                    self.assertEqual(sql.execute("select car_model,lap_ms from bests").fetchall(), [(KTM, 51351)])
+
+    def test_reported_session_fallback_reaches_the_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db = root / "test.sqlite3"
+            with closing(Standings(db, "Test", False)) as board, patch.object(server_control, "standings", board):
+                with (
+                    patch.object(server_control, "_active_reader", None),
+                    patch.object(server_control, "_write_stdout"),
+                ):
+                    reader = server_control._new_reader()
+                    output = SEASON + REPORTED_VEHICLE + REPORTED_ASSIGN + REPORTED_LAPS
+                    proc = type("Process", (), {"stdout": io.BytesIO(output)})()
+                    server_control._tee_output(proc, root / "log", reader=reader)
+                    board.submit("name", "Test", wait=True)
+                with closing(sqlite3.connect(db)) as sql:
+                    self.assertEqual(
+                        sql.execute("select player_id,car_model,lap_ms from bests").fetchall(),
+                        [(REPORTED_PLAYER.decode(), "ks_porsche_992_gt3_cup", 59184)],
+                    )
+
+    def test_named_leaderboard_lap_reaches_the_log_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            proc = type("Process", (), {"stdout": io.BytesIO(SEASON + VEHICLE + ASSIGN + NAMED_LAP)})()
+            with patch.object(server_control, "_write_stdout"):
+                server_control._tee_output(proc, log, reader=self.reader)
+            self.assertIn(b"lap 61755 ms for Example Driver", log.read_bytes())
+
+    def test_reported_docker_tail_reaches_the_server_log(self):
+        tail = (
+            b"[2026-12-19 13:35:38.464] [gameplay] [info] New lap carId "
+            b"456ddaf15a63cbc1-1377674a1037af8e: 00:57.336\n\n"
+            b"[2026-12-19 13:36:47.848] [gameplay] [info] On Split end with all splits, id 2, 409730685488627712\n\n"
+            b"[2026-12-19 13:36:47.848] [gameplay] [info] New lap carId "
+            b"456ddaf15a63cbc1-1377674a1037af8e: 01:09.384\n\n"
+            b"Leaderboard: lap 69384 ms for Example Driver\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            proc = type("Process", (), {"stdout": io.BytesIO(tail)})()
+            with patch.object(server_control, "_write_stdout"):
+                server_control._tee_output(proc, log, reader=self.reader)
+            self.assertIn(b"Leaderboard: lap 69384 ms for Example Driver", log.read_bytes())
+
+    def test_unterminated_leaderboard_lap_is_logged_at_eof(self):
+        line = b"Leaderboard: lap 52614 ms for Example Driver"
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            proc = type("Process", (), {"stdout": io.BytesIO(line)})()
+            with patch.object(server_control, "_write_stdout"):
+                server_control._tee_output(proc, log, reader=self.reader)
+            self.assertEqual(log.read_bytes(), line + b"\n")
+
+    def test_unterminated_leaderboard_lap_before_next_record_is_split(self):
+        bare = b"Leaderboard: lap 52614 ms for Example Driver"
+        output = SEASON + REPORTED_VEHICLE + REPORTED_ASSIGN + bare + REPORTED_LAPS
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            proc = type("Process", (), {"stdout": io.BytesIO(output)})()
+            with patch.object(server_control, "_write_stdout"):
+                server_control._tee_output(proc, log, reader=self.reader)
+            text = log.read_bytes()
+        self.assertIn(bare + b"\n", text)
+        self.assertIn(b"New lap carId " + REPORTED_CID + b": 00:59.184\n", text)
+        self.assertEqual(
+            self.saved,
+            [
+                (
+                    "Suzuka",
+                    "East",
+                    REPORTED_PLAYER.decode(),
+                    "ks_porsche_992_gt3_cup",
+                    "Example Driver",
+                    52614,
+                )
+            ],
+        )
+
+    def test_unterminated_leaderboard_lap_is_flushed_while_running(self):
+        line = b"Leaderboard: lap 52614 ms for Example Driver"
+        read_fd, write_fd = os.pipe()
+        stream = os.fdopen(read_fd, "rb", buffering=0)
+        proc = type("Process", (), {"stdout": stream})()
+
+        def write_late():
+            try:
+                os.write(write_fd, line)
+                threading.Event().wait(0.05)
+            finally:
+                os.close(write_fd)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            writer = threading.Thread(target=write_late)
+            writer.start()
+            try:
+                with (
+                    patch.object(server_control, "_PARTIAL_FLUSH_SECONDS", 0.01),
+                    patch.object(server_control, "_write_stdout"),
+                ):
+                    server_control._tee_output(proc, log, reader=self.reader)
+                writer.join(1)
+                self.assertEqual(log.read_bytes(), line + b"\n")
+            finally:
+                stream.close()
+                writer.join(1)
 
     def test_vehicle_matches_only_the_current_car_and_player(self):
         other = b"000000000000000b-0000000000000015"

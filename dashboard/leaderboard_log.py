@@ -1,15 +1,31 @@
-"""Read native Practice verdicts from the dedicated server's existing stdout pipe."""
+"""Read Practice verdicts and fallback lap lines from the server's existing stdout pipe."""
 
 import json
 import re
 import sys
 
 from . import assignments as events
+from .live import lap_to_ms
 
 _HEADER = re.compile(r"^\[[\d :.\-]+\] \[(\w+)\] \[(\w+)\] (.*)$")
 _FIELD = re.compile(r"([a-z_]+): (.+)")
+_RECORD_START = re.compile(
+    rb"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\] \[\w+\] \[\w+\] "
+    rb"|(?:\[Leaderboard\]:|Leaderboard:) lap \d+ ms for "
+)
+_RECORD_PREFIX = re.compile(
+    rb"^(?:\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\] \[\w+\] \[\w+\] |(?:\[Leaderboard\]:|Leaderboard:))"
+)
 _MAX_BLOCK = 2 * 1024 * 1024
 _MAX_PENDING = 512
+
+
+def record_boundary(data):
+    """Find where a new log record was concatenated onto an unterminated line."""
+    if not _RECORD_PREFIX.match(data):
+        return None
+    match = _RECORD_START.search(data, 1)
+    return match.start() if match else None
 
 
 def _verdicts(lines):
@@ -69,6 +85,9 @@ class GameLog:
         self.models = {}
         self.observed = {}
         self.pending = {}
+        self.live_bests = {}
+        self.named_bests = {}
+        self.named_laps = 0
         self.conflicts = set()
         self.diagnostics = {}
         self.readable = False
@@ -77,6 +96,8 @@ class GameLog:
         self.restart_layout = None
 
     def _defer(self, cid):
+        self._promote_named()
+        self._promote(cid)
         # A session export can arrive after disconnect. Keep only the immutable
         # best, never the active assignment, and require a matching native lap.
         if self.results and self.layout and cid in self.pending and cid in self.drivers and cid not in self.conflicts:
@@ -84,11 +105,17 @@ class GameLog:
             self.results.defer(self.layout, cid, player, nick, self.pending[cid])
 
     def _clear_assignments(self):
-        for cid in self.pending:
+        for cid in list(self.pending):
             self._defer(cid)
+        self._promote_named()
+        for cid in list(self.live_bests):
+            self._promote(cid)
         self.drivers.clear()
         self.models.clear()
         self.pending.clear()
+        self.live_bests.clear()
+        self.named_bests.clear()
+        self.named_laps = 0
         self.conflicts.clear()
 
     def reset_session(self):
@@ -112,7 +139,79 @@ class GameLog:
         self.drivers.pop(cid, None)
         self.models.pop(cid, None)
         self.pending.pop(cid, None)
+        self.live_bests.pop(cid, None)
+        for name, (owner, _) in list(self.named_bests.items()):
+            if owner == cid:
+                del self.named_bests[name]
         self.conflicts.discard(cid)
+
+    def _leaderboard_lap(self, name, lap_ms):
+        """Remember a direct leaderboard lap until its owner can be trusted."""
+        name = name.strip()
+        if not name or not lap_ms or not self.layout or self.readable or lap_ms >= 1 << 63:
+            return
+        previous = self.named_bests.get(name)
+        if previous is None or lap_ms < previous[1]:
+            self.named_bests[name] = (previous[0] if previous else None, lap_ms)
+        self.named_laps += 1
+        self._owner_for_named(name)
+        if self.named_laps >= 3:
+            self._promote_named()
+
+    def _owner_for_named(self, name):
+        entry = self.named_bests.get(name)
+        if entry is None:
+            return None
+        _, lap_ms = entry
+        matches = [
+            cid
+            for cid, (nick, _) in self.drivers.items()
+            if nick.strip() == name and cid not in self.conflicts
+        ]
+        if len(matches) != 1:
+            return None
+        owner = matches[0]
+        self.named_bests[name] = (owner, lap_ms)
+        return owner
+
+    def _promote_named(self):
+        """Publish remembered leaderboard laps only when no verdict was readable."""
+        if self.readable:
+            return
+        for name in list(self.named_bests):
+            owner = self._owner_for_named(name)
+            if owner is None:
+                continue
+            _, lap_ms = self.named_bests.pop(name)
+            self._live_best(owner, lap_ms)
+            self._promote(owner)
+
+    def _live_best(self, cid, lap_ms):
+        """Remember a native lap line when the server omits readable verdicts."""
+        if not lap_ms or not self.layout:
+            return
+        previous = self.live_bests.get(cid)
+        if previous is None or lap_ms < previous:
+            self.live_bests[cid] = lap_ms
+
+    def _promote(self, cid):
+        """Fall back to a logged lap once its driver and model are both known.
+
+        Native verdicts stay authoritative: a live lap line carries no validity
+        flag, so never promote one for a session that produces readable verdicts.
+        """
+        lap_ms = self.live_bests.get(cid)
+        if self.readable or lap_ms is None or not self.layout or cid in self.conflicts:
+            return
+        driver, car = self.drivers.get(cid), self.models.get(cid)
+        if not driver or not car or driver[1] != car[0]:
+            return
+        nickname, player = driver
+        model = car[1]
+        key = player, model
+        if lap_ms < self.observed.get(key, float("inf")):
+            self.observed[key] = lap_ms
+            self.submit("best", (*self.layout, player, model, nickname, lap_ms))
 
     def _assign(self, cid, name, player):
         previous = self.drivers.get(cid)
@@ -120,12 +219,14 @@ class GameLog:
             self._remove(cid)
         self.drivers[cid] = (name, player)
         self._resolve(cid)
+        self._promote(cid)
 
     def _model(self, cid, player, model):
         if cid in self.models and self.models[cid] != (player, model):
             self.conflicts.add(cid)
         self.models[cid] = (player, model)
         self._resolve(cid)
+        self._promote(cid)
 
     def _resolve(self, cid):
         driver, car = self.drivers.get(cid), self.models.get(cid)
@@ -168,6 +269,8 @@ class GameLog:
                 continue
             self.readable = True
             self.laps = 0
+            self.named_bests.clear()
+            self.named_laps = 0
             if cid not in self.drivers and cid not in self.models:
                 self._diagnose("missing driver")
                 continue
@@ -213,6 +316,9 @@ class GameLog:
         line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
         header = _HEADER.match(line)
         if not header:
+            if hit := events.LEADERBOARD_LAP.search(line):
+                self._leaderboard_lap(hit[2], int(hit[1]))
+                return False
             if self.debug and (not line or line[:1].isspace() or line in ("}", "lines {")):
                 if self.block is not None:
                     if not line:
@@ -233,6 +339,9 @@ class GameLog:
 
         self._finish_block()
         channel, level, msg = header.groups()
+        if hit := events.LEADERBOARD_LAP.search(msg):
+            self._leaderboard_lap(hit[2], int(hit[1]))
+            return False
         self.debug = channel == "gameplay" and level in ("debug", "trace")
         if self.debug:
             if msg == "[Leaderboard]: lines {":
@@ -272,8 +381,13 @@ class GameLog:
                     self.submit("layout", layout)
             elif (hit := events.MODEL.fullmatch(msg)) and hit[1]:
                 self._model(events.key(hit[3]), hit[1], hit[2])
-            elif self.layout and events.LAP.match(msg):
+            elif self.layout and (hit := events.LAP.match(msg)):
                 self.laps += 1
+                self._live_best(events.key(hit[1]), lap_to_ms(hit[2]))
                 if self.laps >= 3 and not any("verdict" in reason for reason in self.diagnostics):
                     self._diagnose("missing verdict after three laps")
+                if self.laps >= 3 and not self.readable:
+                    self._promote_named()
+                    for cid in list(self.live_bests):
+                        self._promote(cid)
         return False
