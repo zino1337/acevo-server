@@ -1,0 +1,140 @@
+[2026-12-21 00:23:37.236] [gameplay] [info] loading season Practice
+[2026-12-21 00:23:37.276] [gameplay] [info] TimeAttackRemote Practice created
+[2026-12-21 00:23:37.277] [server] [info] Season Definition
+[2026-12-21 00:23:37.278] [server] [info] {
+[2026-12-21 00:23:37.278] [server] [info]  "gamemode_type": "GameModeType_PRACTICE",
+[2026-12-21 00:23:37.278] [server] [info]  "event_map": {
+[2026-12-21 00:23:37.278] [server] [info]   "0": {
+[2026-12-21 00:23:37.278] [server] [info]    "session_map": {
+[2026-12-21 00:23:37.278] [server] [info]     "0": {
+[2026-12-21 00:23:37.278] [server] [info]      "name": "Practice",
+[2026-12-21 00:23:37.278] [server] [info]      "scene": {
+[2026-12-21 00:23:37.278] [server] [info]       "track_content_data": {
+[2026-12-21 00:23:37.278] [server] [info]        "name": "Suzuka"
+[2026-12-21 00:23:37.278] [server] [info]       },
+[2026-12-21 00:23:37.278] [server] [info]       "track_layout_name": "East"
+[2026-12-21 00:23:37.278] [server] [info]      }
+[2026-12-21 00:23:37.278] [server] [info]     }
+[2026-12-21 00:23:37.278] [server] [info]    }
+[2026-12-21 00:23:37.278] [server] [info]   }
+[2026-12-21 00:23:37.278] [server] [info]  },
+[2026-12-21 00:23:37.278] [server] [info]  "season_cache": {
+[2026-12-21 00:23:37.278] [server] [info]   "current_event_id": 0,
+[2026-12-21 00:23:37.278] [server] [info]   "current_session_id": 0
+[2026-12-21 00:23:37.278] [server] [info]  }
+[2026-12-21 00:23:37.278] [server] [info] }
+[2026-12-21 00:24:39.378] [server] [info] [C:1|G:0] [ServerVehicleSystem][000000000000000a-0000000000000014] model=ks_ktm_x_bow_gt2 user=[10001]
+[2026-12-21 00:24:39.378] [server] [info] Car [000000000000000a-0000000000000014] #8 for driver Example Driver [10001]
+[2026-12-21 00:27:01.141] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 00:56.202
+[2026-12-21 00:27:01.150] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 1
+  data: 56202
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 15492
+      splits: 15717
+      splits: 24993
+      laptime_ms: 56202
+      session_timestamp: 134255
+      flags: 2
+      lap_snowflake_id: 20001
+    }
+    best_personal_lap {
+      splits: 15492
+      splits: 15717
+      splits: 24993
+      laptime_ms: 56202
+      session_timestamp: 134255
+      flags: 2
+      lap_snowflake_id: 20001
+    }
+    last_finish_line_time: 134255
+    current_flags: 2
+    last_split_timestamp: 134255
+  }
+  is_connected: true
+  car_number: 8
+}
+
+[2026-12-21 00:28:01.908] [server] [info] OnExitGamemode
+[2026-12-21 00:28:01.909] [gameplay] [info] Changing GameMode. Alive Connections: 1
+[2026-12-21 00:28:01.954] [gameplay] [info] TimeAttackRemote Practice created
+[2026-12-21 00:28:02.308] [server] [info] [C:1|G:0] [RemoteGameMode][000000000000000a-0000000000000014] disconnectCar
+[2026-12-21 00:28:02.308] [server] [info] [C:1|G:0] [ServerVehicleSystem][000000000000000a-0000000000000014] model=ks_ktm_x_bow_gt2 user=[10001]
+[2026-12-21 00:28:02.308] [server] [info] Car [000000000000000a-0000000000000014] #8 for driver Example Driver [10001]
+[2026-12-21 00:30:03.344] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 00:51.543
+[2026-12-21 00:30:03.353] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 1
+  data: 51543
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 12663
+      splits: 14973
+      splits: 23907
+      laptime_ms: 51543
+      session_timestamp: 108224
+      flags: 2
+      lap_snowflake_id: 20002
+    }
+    best_personal_lap {
+      splits: 12663
+      splits: 14973
+      splits: 23907
+      laptime_ms: 51543
+      session_timestamp: 108224
+      flags: 2
+      lap_snowflake_id: 20002
+    }
+    last_finish_line_time: 108224
+    current_flags: 2
+    last_split_timestamp: 108224
+  }
+  is_connected: true
+  car_number: 8
+}
+
+[2026-12-21 00:31:00.141] [gameplay] [info] New lap carId 000000000000000a-0000000000000014: 00:56.796
+[2026-12-21 00:31:00.149] [gameplay] [debug] [Leaderboard]: lines {
+  car_id {
+    a: 10
+    b: 20
+  }
+  laps: 2
+  data: 51543
+  car_state {
+    last_split_id: 2
+    last_lap {
+      splits: 12900
+      splits: 14319
+      splits: 29577
+      laptime_ms: 56796
+      session_timestamp: 165021
+      flags: 1
+      lap_snowflake_id: 20003
+    }
+    best_personal_lap {
+      splits: 12663
+      splits: 14973
+      splits: 23907
+      laptime_ms: 51543
+      session_timestamp: 108224
+      flags: 2
+      lap_snowflake_id: 20002
+    }
+    last_finish_line_time: 165021
+    current_flags: 2
+    last_split_timestamp: 165021
+  }
+  is_connected: true
+  car_number: 8
+}

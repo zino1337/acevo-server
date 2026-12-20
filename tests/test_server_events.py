@@ -15,6 +15,7 @@ EVENTS = {
     "season": ("server", r"Season Definition"),
     "mode": ("gameplay", r"TimeAttackRemote Practice created"),
     "restart": ("server", r"Restart Season"),
+    "mode_exit": ("server", r"OnExitGamemode"),
     "driver": ("server", events.CONNECT),
     "assignment": ("server", events.ASSIGNED),
     "vehicle": ("server", events.VEHICLE),
@@ -69,6 +70,7 @@ class LogFormatTests(unittest.TestCase):
             "season": "Season Definition",
             "mode": "TimeAttackRemote Practice created",
             "restart": "Restart Season",
+            "mode_exit": "OnExitGamemode",
             "driver": f"connecting gamecar {cid} (Driver | 42)",
             "assignment": f"Car [{cid}] #17 for driver Driver [42]",
             "vehicle": f"[C:2|G:0] [ServerVehicleSystem][{cid}] model=ks_car user=[42]",
@@ -93,6 +95,15 @@ class LogFormatTests(unittest.TestCase):
                 self.assertIsNone(event_name(line.replace(channel.encode(), b"other")))
                 self.assertIsNone(event_name(line.replace(level.encode(), b"error")))
                 self.assertIsNone(event_name(line.replace(sample.encode(), b"changed")))
+
+    def test_connected_practice_cycle_reannounces_the_car_without_restarting_the_season(self):
+        from test_practice_replay import TRANSITION
+
+        counts, problems = inspect_events(TRANSITION)
+        self.assertFalse(problems)
+        self.assertEqual((counts["season"], counts["restart"], counts["mode_exit"], counts["mode"]), (1, 0, 1, 2))
+        self.assertEqual((counts["vehicle"], counts["assignment"], counts["disconnect"]), (2, 2, 1))
+        self.assertEqual((counts["lap"], counts["verdict"]), (3, 3))
 
     def test_legacy_and_current_trace_and_incompatible_verdict(self):
         from test_practice_replay import OLD, CURRENT, SEASON

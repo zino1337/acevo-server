@@ -545,6 +545,13 @@ md-outlined-select {
   font-size: 0.7rem;
 }
 
+.live-invalid {
+  display: block;
+  color: var(--md-sys-color-error);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
 .live-fastest {
   color: var(--md-sys-color-primary);
   font-weight: 500;

@@ -45,10 +45,10 @@ class Standings:
         self.ready.result()
 
     def submit(self, op, data=None, *, wait=False):
-        result = Future() if wait else None
+        # A lap's log line needs the committed SQLite outcome. Never block stdout.
+        result = Future() if wait or op == "best" else None
         self.queue.put((op, data, result))
-        if result is not None:
-            return result.result()
+        return result.result() if wait else result
 
     def close(self):
         self.submit("stop")
@@ -149,7 +149,6 @@ class Standings:
             self.ready.set_exception(exc)
             return
         self.ready.set_result(None)
-        reported = set()
         try:
             while True:
                 op, data, result = self.queue.get()
@@ -174,14 +173,8 @@ class Standings:
                         if announce:
                             track, layout, _, model, nick, lap = data
                             self.discord.announce(url, track, layout, nick, self._car_name(model), lap)
-                    if op == "layout":
-                        reported.clear()
-                    elif op == "best" and changed not in reported and data[2] and data[3].strip():
-                        outcome = "best saved and published" if changed else "existing best is equal or faster"
-                        print(f"Practice leaderboard: {outcome}.", file=sys.stderr)
-                        reported.add(changed)
                     if result is not None:
-                        result.set_result(None)
+                        result.set_result(changed if op == "best" else None)
                 except Exception as exc:
                     print(f"Leaderboard {op} failed: {exc}", file=sys.stderr)
                     if result is not None:

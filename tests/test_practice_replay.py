@@ -34,6 +34,7 @@ VEHICLE = (
     + b"] model=ks_ktm_x_bow_gt2 user=[10001]\n"
 )
 TEMPLATE = (FIXTURES / "practice-result.json").read_bytes()
+TRANSITION = (FIXTURES / "practice-transition.txt").read_bytes().replace(b"\r\n", b"\n")
 
 
 def replay(reader, data):
@@ -75,6 +76,110 @@ class PracticeReplayTests(unittest.TestCase):
         self.assertFalse(self.reader.pending)
         replay(self.reader, LEFT)
         self.assertEqual(live.snapshot(), {"players": 0, "drivers": []})
+
+    def test_native_practice_cycle_live_before_next_line(self):
+        # Connected GT2 on 0.10.2. The game reuses the car ID, repeats the
+        # assignment and creates Practice again without another Season Definition.
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, {"LEADERBOARD_DISCORD_WEBHOOK_URL": ""}),
+            closing(Standings(Path(tmp) / "db", "Test", False)) as board,
+            patch.object(server_control, "standings", board),
+            patch.object(server_control, "_active_reader", None),
+            patch.object(server_control, "_write_stdout"),
+            closing(sqlite3.connect(Path(tmp) / "db")) as db,
+        ):
+            samples = []
+            raw_bests = []
+
+            class Stream(io.BytesIO):
+                def readline(stream):
+                    line = super().readline()
+                    if b"[Leaderboard]:" in line:
+                        raw_bests.append(live.snapshot()["drivers"][0]["best_lap_ms"])
+                    if not line.strip():
+                        board.submit("name", "Test", wait=True)
+                        snapshot = json.loads(board.snapshot[1])
+                        (driver,) = live.snapshot()["drivers"]
+                        entries = snapshot["layouts"][0]["entries"]
+                        samples.append(
+                            (
+                                snapshot["current_layout"],
+                                driver["car"],
+                                driver["last_lap_ms"],
+                                driver["best_lap_ms"],
+                                driver.get("last_lap_valid"),
+                                db.execute("select lap_ms from bests").fetchall(),
+                                [e["lap_ms"] for e in entries],
+                            )
+                        )
+                    return line
+
+            proc = type("Process", (), {"stdout": Stream(TRANSITION)})()
+            server_control._tee_output(proc, Path(tmp) / "server.log")
+            layout = ["Suzuka", "East"]
+            self.assertEqual(
+                samples,
+                [
+                    (layout, KTM, 56202, 56202, True, [(56202,)], [56202]),
+                    (layout, KTM, 51543, 51543, True, [(51543,)], [51543]),
+                    (layout, KTM, 56796, 51543, False, [(51543,)], [51543]),
+                ],
+            )
+            self.assertEqual(raw_bests, [None, None, 51543])
+            self.assertEqual(len(self.outcomes()), 3)
+            self.assertNotIn("WARNING:", self.errors.getvalue())
+
+    def live_driver_after(self, trace):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(server_control, "_active_reader", None),
+            patch.object(server_control, "_write_stdout"),
+        ):
+            proc = type("Process", (), {"stdout": io.BytesIO(trace)})()
+            server_control._tee_output(proc, Path(tmp) / "log")
+            (driver,) = live.snapshot()["drivers"]
+            return driver
+
+    def test_faster_invalid_live_lap_does_not_replace_confirmed_best(self):
+        driver = self.live_driver_after(OLD)
+        self.assertEqual((driver["last_lap_ms"], driver["best_lap_ms"]), (56898, 62454))
+        self.assertIs(driver["last_lap_valid"], False)
+
+    def test_race_weekend_keeps_live_bests_and_skips_practice_logs_across_sessions(self):
+        weekend = SEASON.replace(b"loading season Practice", b"loading season Race Weekend").replace(
+            b"GameModeType_PRACTICE", b"GameModeType_RACE_WEEKEND"
+        )
+        qualifying = b"[2026-12-08 14:54:35.264] [gameplay] [info] TimeAttackRemote Qualifying created\n"
+        lap = VEHICLE + ASSIGN + LAP + BLOCK
+        restart = b"".join(CURRENT.splitlines(True)[:2])
+        for phase, trace in (
+            ("Practice", weekend + lap),
+            ("Qualifying", weekend + lap + qualifying + lap),
+            ("Restart", weekend + qualifying + lap + restart + lap),
+            ("Conflicting model", weekend + lap + VEHICLE.replace(KTM.encode(), b"ks_other")),
+        ):
+            with self.subTest(phase=phase):
+                driver = self.live_driver_after(trace)
+                self.assertEqual((driver["laps"], driver["last_lap_ms"], driver["best_lap_ms"]), (1, 51351, 51351))
+                self.assertNotIn("Practice leaderboard:", self.errors.getvalue())
+
+        # A new standalone Practice season requires confirmation again.
+        driver = self.live_driver_after(weekend + qualifying + SEASON + VEHICLE + ASSIGN + LAP)
+        self.assertIsNone(driver["best_lap_ms"])
+        self.assertEqual(
+            self.outcomes(), ["INFO: Practice leaderboard: lap_ms=51351 no live verdict before session end."]
+        )
+
+    def test_valid_slower_lap_reports_the_existing_personal_best(self):
+        slower = LAP.replace(b"51.351", b"52.351")
+        verdict = BLOCK.replace(b"laptime_ms: 51351", b"laptime_ms: 52351", 1)
+        driver = self.live_driver_after(SEASON + VEHICLE + ASSIGN + slower + verdict)
+        self.assertIs(driver["last_lap_valid"], True)
+        self.assertEqual((driver["last_lap_ms"], driver["best_lap_ms"]), (52351, 51351))
+        self.assertEqual(
+            self.outcomes(), ["INFO: Practice leaderboard: lap_ms=52351 existing best is equal or faster."]
+        )
 
     def test_vehicle_matches_only_the_current_car_and_player(self):
         other = b"000000000000000b-0000000000000015"
@@ -274,11 +379,122 @@ class PracticeReplayTests(unittest.TestCase):
         self.assertEqual([row[2] for row in self.saved], ["10001"])
         self.assertNotIn("10002", self.errors.getvalue())
 
-    def test_single_lap_without_verdict_is_reported_at_disconnect(self):
-        replay(self.reader, SEASON + (VEHICLE + ASSIGN + LAP + LEFT) * 2)
-        self.assertFalse(self.saved)
-        self.assertEqual(self.errors.getvalue().count("no live verdict before disconnect"), 1)
-        self.assertNotIn("Example Driver", self.errors.getvalue())
+    def outcomes(self):
+        output = self.errors.getvalue()
+        for private in ("10001", "Example Driver", CID.decode(), CID.decode().replace("-", "")):
+            self.assertNotIn(private, output)
+        return [s for s in output.splitlines() if s.startswith("INFO: Practice leaderboard: ")]
+
+    def test_one_outcome_per_lap_through_real_reader_and_writer(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, {"LEADERBOARD_DISCORD_WEBHOOK_URL": ""}),
+            closing(Standings(Path(tmp) / "db", "Test", False)) as board,
+            patch.object(server_control, "standings", board),
+            patch.object(server_control, "_active_reader", None),
+            patch.object(server_control, "_write_stdout"),
+        ):
+            # The capture contains a repeated snapshot, then a faster invalid lap.
+            proc = type("Process", (), {"stdout": io.BytesIO(OLD)})()
+            server_control._tee_output(proc, Path(tmp) / "server.log")
+            self.assertNotIn(b"[Leaderboard]", (Path(tmp) / "server.log").read_bytes())
+            board.submit("name", "Test", wait=True)
+            self.assertCountEqual(
+                self.outcomes(),
+                [
+                    "INFO: Practice leaderboard: lap_ms=62454 best saved and published.",
+                    "INFO: Practice leaderboard: lap_ms=56898 game did not confirm a valid personal best.",
+                ],
+            )
+            self.errors.truncate(0)
+            self.errors.seek(0)
+            # Existing DB record, equal session best and a genuine improvement.
+            reader = server_control._new_reader()
+            replay(
+                reader,
+                SEASON + VEHICLE + ASSIGN + (LAP + BLOCK).replace(b"51.351", b"65.351").replace(b"51351", b"65351"),
+            )
+            replay(reader, (LAP + BLOCK) * 2 + BLOCK)
+            board.submit("name", "Test", wait=True)
+            self.assertCountEqual(
+                self.outcomes(),
+                [
+                    "INFO: Practice leaderboard: lap_ms=65351 existing best is equal or faster.",
+                    "INFO: Practice leaderboard: lap_ms=51351 best saved and published.",
+                    "INFO: Practice leaderboard: lap_ms=51351 existing best is equal or faster.",
+                ],
+            )
+
+    def test_missing_layout_warns_once_and_reports_every_lap(self):
+        for start in (b"", SEASON.replace(b'"name": "Practice"', b'"name": "Other"')):
+            with self.subTest(definition=bool(start)):
+                self.errors.truncate(0)
+                self.errors.seek(0)
+                replay(self.reader, start)
+                warning = "WARNING: Practice leaderboard: no Practice track detected"
+                if start:
+                    self.assertIn(warning, self.errors.getvalue())
+                replay(self.reader, VEHICLE + ASSIGN + (LAP + BLOCK) * 2)
+                self.assertEqual(self.errors.getvalue().count(warning), 1)
+                self.assertEqual(
+                    self.outcomes(), ["INFO: Practice leaderboard: lap_ms=51351 no Practice track detected."] * 2
+                )
+                self.assertFalse(self.saved)
+
+    def test_every_lap_without_assignment_or_confirmation_is_reported(self):
+        empty = BLOCK[: BLOCK.index(b"    best_personal_lap {")] + b"    best_personal_lap {\n    }\n  }\n}\n\n"
+        for data, reason in (
+            (LAP + BLOCK, "no driver assigned"),
+            (ASSIGN + LAP + BLOCK, "no model assigned"),
+            (VEHICLE + ASSIGN + LAP + empty, "valid lap without a matching personal best"),
+            (
+                VEHICLE + ASSIGN + LAP + empty.replace(b"      flags: 2\n", b""),
+                "game did not confirm a valid personal best",
+            ),
+            (VEHICLE + ASSIGN + LAP + LEFT, "no live verdict before disconnect"),
+            (VEHICLE + ASSIGN + LAP + CURRENT.splitlines(True)[0], "no live verdict before session end"),
+            (VEHICLE + ASSIGN + LAP + ASSIGN.replace(b"10001", b"10002"), "no live verdict before driver change"),
+            (VEHICLE + ASSIGN + VEHICLE.replace(KTM.encode(), b"ks_other") + LAP, "conflicting assignment"),
+        ):
+            with self.subTest(reason=reason):
+                self.errors.truncate(0)
+                self.errors.seek(0)
+                replay(self.reader, (SEASON + data) * 2)
+                self.assertFalse(self.saved)
+                self.assertEqual(self.outcomes(), [f"INFO: Practice leaderboard: lap_ms=51351 {reason}."] * 2)
+
+    def test_outstanding_laps_are_bounded_and_drained_once(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP * 129 + LEFT + LEFT)
+        lines = self.outcomes()
+        self.assertEqual(len(lines), 129)
+        self.assertIn("no live verdict before pending limit", lines[0])
+        self.assertEqual(sum("no live verdict before disconnect" in line for line in lines), 128)
+
+    def test_no_success_message_without_a_working_writer(self):
+        with patch.object(server_control, "_active_reader", None), patch.object(server_control, "standings", None):
+            replay(server_control._new_reader(), SEASON + VEHICLE + ASSIGN + LAP + BLOCK)
+        self.assertEqual(self.outcomes(), ["INFO: Practice leaderboard: lap_ms=51351 leaderboard unavailable."])
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            closing(Standings(Path(tmp) / "db", "Test", False)) as board,
+        ):
+            apply = board._apply
+
+            def fail_write(db, op, data):
+                if op == "best":
+                    raise sqlite3.OperationalError("test")
+                return apply(db, op, data)
+
+            with patch.object(board, "_apply", side_effect=fail_write):
+                replay(GameLog(board.submit), SEASON + VEHICLE + ASSIGN + LAP + BLOCK)
+                board.submit("name", "Test", wait=True)
+            self.assertEqual(self.outcomes()[-1], "INFO: Practice leaderboard: lap_ms=51351 leaderboard write failed.")
+            self.assertNotIn("best saved", self.errors.getvalue())
+
+    def test_later_lap_and_duplicate_snapshot_cannot_consume_an_unrelated_lap(self):
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP.replace(b"51.351", b"50.111") + LAP + BLOCK + BLOCK + LEFT)
+        self.assertEqual(len(self.outcomes()), 2)
+        self.assertIn("lap_ms=50111 no live verdict before disconnect", self.outcomes()[-1])
 
     def test_missing_or_changed_native_fields_never_create_a_link(self):
         lookup = model_lookup(metadata.build_metadata()["cars"])

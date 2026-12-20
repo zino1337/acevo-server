@@ -41,6 +41,7 @@ def _entry(car_id: str) -> dict:
             "number": None,
             "laps": 0,
             "last_lap_ms": None,
+            "last_lap_valid": None,
             "best_lap_ms": None,
         },
     )
@@ -76,7 +77,20 @@ def _clear():
     _conflicts.clear()
 
 
-def consume_line(line: bytes | str, generation: int | None = None) -> None:
+def confirm_lap(cid, ms, valid, best, generation=None):
+    """Apply the game's Practice verdict only to the matching active lap."""
+    with _lock:
+        if generation is not None and generation != _generation:
+            return
+        driver = _drivers.get(cid)
+        if not driver or driver["last_lap_ms"] != ms or cid in _conflicts:
+            return
+        driver["last_lap_valid"] = valid
+        if best and (driver["best_lap_ms"] is None or best < driver["best_lap_ms"]):
+            driver["best_lap_ms"] = best
+
+
+def consume_line(line: bytes | str, generation: int | None = None, *, practice=False) -> None:
     """Consume one complete server-output line without retaining personal IDs."""
     if isinstance(line, bytes):
         line = line.decode("utf-8", errors="replace")
@@ -112,7 +126,8 @@ def consume_line(line: bytes | str, generation: int | None = None) -> None:
                 driver = _entry(hit.group(1))
                 driver["laps"] += 1
                 driver["last_lap_ms"] = lap_ms
-                if driver["best_lap_ms"] is None or lap_ms < driver["best_lap_ms"]:
+                driver["last_lap_valid"] = None
+                if not practice and (driver["best_lap_ms"] is None or lap_ms < driver["best_lap_ms"]):
                     driver["best_lap_ms"] = lap_ms
         elif (hit := events.LEFT.search(line) or events.DISCONNECT.search(line)) is not None:
             _drivers.pop(events.key(hit.group(1)), None)

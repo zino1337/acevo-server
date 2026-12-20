@@ -43,15 +43,15 @@ _active_reader = None
 _reader_lock = threading.Lock()
 
 
-def _new_reader(directory=None):
+def _new_reader(directory=None, generation=None):
     global _active_reader
 
     def submit(op, data):
         with _reader_lock:
             if standings is not None and _active_reader is reader:
-                standings.submit(op, data)
+                return standings.submit(op, data)
 
-    reader = GameLog(submit)
+    reader = GameLog(submit, on_verdict=lambda *args: live.confirm_lap(*args, generation=generation))
     with _reader_lock:
         _active_reader = reader
         if standings is not None:
@@ -78,7 +78,7 @@ def _tee_output(
 ) -> None:
     if proc.stdout is None:
         return
-    reader = reader or _new_reader()
+    reader = reader or _new_reader(generation=generation)
     try:
         with open(log_file, "ab", buffering=0) as log_fh:
             while True:
@@ -94,7 +94,7 @@ def _tee_output(
                     pass
                 log_fh.write(chunk)
                 try:
-                    live.consume_line(chunk, generation)
+                    live.consume_line(chunk, generation, practice=not reader.other_mode)
                 except Exception:  # noqa: BLE001 - live data must never affect the server process
                     pass
                 _write_stdout(chunk)
@@ -200,7 +200,9 @@ def _start_locked():
             directory.cleanup()
         return {"ok": False, "error": str(exc)}
     _log_thread = threading.Thread(
-        target=_tee_output, args=(_proc, LOG_FILE, generation, _new_reader(directory), directory), daemon=True
+        target=_tee_output,
+        args=(_proc, LOG_FILE, generation, _new_reader(directory, generation), directory),
+        daemon=True,
     )
     _log_thread.start()
     _last_exit = None

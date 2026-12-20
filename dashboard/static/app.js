@@ -2165,7 +2165,7 @@ function renderLiveDriver(driver, fastest) {
   const laps = liveMetric("live-laps", "Laps", String(driver.laps || 0));
   const best = liveMetric("live-best", "Best", formatLapTime(driver.best_lap_ms));
   const delta = formatLapDelta(driver.best_lap_ms, fastest);
-  if (driver.best_lap_ms === fastest) best.cell.classList.add("live-fastest");
+  if (Number.isFinite(fastest) && driver.best_lap_ms === fastest) best.cell.classList.add("live-fastest");
   if (delta) {
     const deltaLabel = document.createElement("small");
     deltaLabel.className = "live-delta";
@@ -2173,6 +2173,12 @@ function renderLiveDriver(driver, fastest) {
     best.cell.append(deltaLabel);
   }
   const last = liveMetric("live-last", "Last", formatLapTime(driver.last_lap_ms));
+  if (driver.last_lap_valid === false) {
+    const invalid = document.createElement("small");
+    invalid.className = "live-invalid";
+    invalid.textContent = "Invalid";
+    last.cell.append(invalid);
+  }
 
   row.append(number, name, car, laps.cell, best.cell, last.cell);
   return row;

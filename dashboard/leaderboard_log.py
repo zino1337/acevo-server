@@ -13,6 +13,20 @@ _FIELD = re.compile(r"([a-z_]+): (.+)")
 _MAX_BLOCK = 2 * 1024 * 1024
 _MAX_PENDING = 512
 _RECENT_LAPS = 128
+_NO_TRACK = "no Practice track detected"
+_NOT_FASTER = "existing best is equal or faster"
+
+
+def _outcome(ms, reason):
+    # Keep driver/car identifiers and the private gameplay block out of docker logs.
+    print(f"INFO: Practice leaderboard: lap_ms={ms} {reason}.", file=sys.stderr)
+
+
+def _written(ms, result):
+    if result.exception() is not None:
+        _outcome(ms, "leaderboard write failed")
+    else:
+        _outcome(ms, "best saved and published" if result.result() else _NOT_FASTER)
 
 
 def _verdicts(lines):
@@ -36,7 +50,9 @@ def _verdicts(lines):
                 # 128-bit assignment match below, never a partial ID lookup.
                 a, b = fields.get("a", 0), fields.get("b", 0)
                 if complete and (a or b) and fields.get("best_seen"):
-                    results.append((f"{a:016x}{b:016x}", fields.get("lap_ms", 0)))
+                    results.append(
+                        (f"{a:016x}{b:016x}", fields.get("lap_ms", 0), fields.get("last_ms"), fields.get("valid"))
+                    )
                 fields = {}
         else:
             field = _FIELD.fullmatch(line)
@@ -45,6 +61,13 @@ def _verdicts(lines):
             name, value = field.groups()
             if path == ["lines", "car_id"] and name in ("a", "b"):
                 key = name
+            elif path == ["lines", "car_state", "last_lap"]:
+                if name == "flags":
+                    # The current lap can already be valid while the last one was invalid.
+                    fields["valid"] = {"1": False, "2": True}.get(value)
+                if name != "laptime_ms":
+                    continue
+                key = "last_ms"
             elif path == ["lines", "car_state", "best_personal_lap"]:
                 if name != "laptime_ms":
                     fields["best_data"] = True
@@ -55,14 +78,15 @@ def _verdicts(lines):
             if key in fields or not value.isascii() or not value.isdecimal() or len(value) > 20:
                 return None
             fields[key] = int(value)
-            if fields[key] >= 1 << (63 if key == "lap_ms" else 64):
+            if fields[key] >= 1 << (63 if key in ("lap_ms", "last_ms") else 64):
                 return None
     return None if path else results
 
 
 class GameLog:
-    def __init__(self, submit):
+    def __init__(self, submit, *, on_verdict=None):
         self.submit = submit
+        self.on_verdict = on_verdict
         self.definition = None
         self.debug = False
         self.block = None
@@ -79,6 +103,57 @@ class GameLog:
         self.awaiting_verdict = {}
         self.results = None
         self.restart_layout = None
+        self.other_mode = False
+        self.single_practice = False
+
+    def _lap(self, cid, ms):
+        if self.other_mode:
+            return
+        if not self.layout:
+            self._diagnose(_NO_TRACK)
+            _outcome(ms, _NO_TRACK)
+        elif cid not in self.drivers:
+            self._diagnose("missing driver")
+            _outcome(ms, "no driver assigned")
+        elif cid in self.conflicts:
+            _outcome(ms, "conflicting assignment")
+        else:
+            if self.results:
+                self.candidates.setdefault(cid, deque(maxlen=_RECENT_LAPS)).append(ms)
+            waiting = self.awaiting_verdict.setdefault(cid, deque())
+            if len(waiting) >= _RECENT_LAPS:
+                _outcome(waiting.popleft(), "no live verdict before pending limit")
+            waiting.append(ms)
+            if len(waiting) == 3:
+                self._diagnose("missing verdict after three laps")
+
+    def _match_lap(self, cid, best, last, valid):
+        # A leaderboard snapshot contains other cars and can be repeated.
+        # Only consume a measured lap for the same car and exact time.
+        waiting = self.awaiting_verdict.get(cid)
+        ms = last or best
+        if not waiting or ms not in waiting:
+            return False
+        waiting.remove(ms)
+        if not waiting:
+            del self.awaiting_verdict[cid]
+        if self.on_verdict and cid not in self.conflicts:
+            self.on_verdict(cid, ms, valid, best)
+        if cid in self.conflicts:
+            _outcome(ms, "conflicting assignment")
+        elif valid is True and ms != best:
+            _outcome(ms, _NOT_FASTER if 0 < best < ms else "valid lap without a matching personal best")
+        elif ms != best:
+            _outcome(ms, "game did not confirm a valid personal best")
+        elif cid not in self.models:
+            _outcome(ms, "no model assigned")
+        else:
+            return True
+        return False
+
+    def _unconfirmed(self, cid, reason):
+        for ms in self.awaiting_verdict.pop(cid, ()):
+            _outcome(ms, reason)
 
     def _defer(self, cid):
         if not self.results or not self.layout or cid not in self.drivers or cid in self.conflicts:
@@ -95,14 +170,15 @@ class GameLog:
             if times:
                 self.results.defer(self.layout, cid, player, nick, model=model, candidates=times)
 
-    def _clear_assignments(self):
+    def _clear_assignments(self, reason="no live verdict before session end"):
+        for cid in list(self.awaiting_verdict):
+            self._unconfirmed(cid, reason)
         for cid in self.pending.keys() | self.candidates.keys():
             self._defer(cid)
         self.drivers.clear()
         self.models.clear()
         self.pending.clear()
         self.candidates.clear()
-        self.awaiting_verdict.clear()
         self.conflicts.clear()
 
     def reset_session(self):
@@ -117,22 +193,24 @@ class GameLog:
         self.submit("layout", None)
 
     def _diagnose(self, reason):
+        if self.other_mode:
+            return
         self.diagnostics[reason] = self.diagnostics.get(reason, 0) + 1
         if self.diagnostics[reason] == 1:
             print(f"WARNING: Practice leaderboard: {reason}.", file=sys.stderr)
 
-    def _remove(self, cid):
+    def _remove(self, cid, reason="no live verdict before disconnect"):
+        self._unconfirmed(cid, reason)
         self.drivers.pop(cid, None)
         self.models.pop(cid, None)
         self.pending.pop(cid, None)
         self.candidates.pop(cid, None)
-        self.awaiting_verdict.pop(cid, None)
         self.conflicts.discard(cid)
 
     def _assign(self, cid, name, player):
         previous = self.drivers.get(cid)
         if previous and previous[1] != player:
-            self._remove(cid)
+            self._remove(cid, "no live verdict before driver change")
         self.drivers[cid] = (name, player)
         self._resolve(cid)
 
@@ -142,7 +220,7 @@ class GameLog:
         self.models[cid] = (player, model)
         self._resolve(cid)
 
-    def _resolve(self, cid):
+    def _resolve(self, cid, *, measured=False):
         driver, car = self.drivers.get(cid), self.models.get(cid)
         if driver and car and driver[1] != car[0]:
             self.conflicts.add(cid)
@@ -158,7 +236,14 @@ class GameLog:
         key = player, model
         if lap_ms < self.observed.get(key, float("inf")):
             self.observed[key] = lap_ms
-            self.submit("best", (*self.layout, player, model, nickname, lap_ms))
+            result = self.submit("best", (*self.layout, player, model, nickname, lap_ms))
+            if measured:
+                if result is None:
+                    _outcome(lap_ms, "leaderboard unavailable")
+                else:
+                    result.add_done_callback(lambda future: _written(lap_ms, future))
+        elif measured:
+            _outcome(lap_ms, _NOT_FASTER)
 
     def finish(self):
         self._finish_block()
@@ -177,8 +262,8 @@ class GameLog:
         if not verdicts:
             self._diagnose("incomplete verdict")
             return
-        for cid, lap_ms in verdicts:
-            self.awaiting_verdict.pop(cid, None)
+        for cid, lap_ms, last_ms, valid in verdicts:
+            measured = self._match_lap(cid, lap_ms, last_ms, valid)
             if not lap_ms:
                 # The game emits empty best_personal_lap blocks before a valid lap.
                 continue
@@ -188,23 +273,29 @@ class GameLog:
                 continue
             if cid not in self.pending and len(self.pending) >= _MAX_PENDING:
                 self._diagnose("pending assignment limit")
+                if measured:
+                    _outcome(lap_ms, "pending assignment limit")
                 continue
             self.pending[cid] = min(self.pending.get(cid, lap_ms), lap_ms)
             if cid not in self.drivers:
                 self._diagnose("missing driver")
             elif cid not in self.models and not self.results:
                 self._diagnose("missing model")
-            self._resolve(cid)
+            self._resolve(cid, measured=measured)
 
     def _season(self, msg):
         if msg == "Season Definition":
             self.reset_session()
+            # Race Weekend keeps its mode across Practice, Qualifying and Race.
+            self.other_mode = False
+            self.single_practice = False
             self.definition = []
             self.size = 0
         elif self.definition is not None:
             self.size += len(msg)
             if self.size > _MAX_BLOCK:
                 self.definition = None
+                self._diagnose(_NO_TRACK)
                 return
             self.definition.append(msg)
             if msg != "}":
@@ -212,6 +303,9 @@ class GameLog:
             lines, self.definition = self.definition, None
             try:
                 season = json.loads("\n".join(lines))
+                if season.get("gamemode_type") and season["gamemode_type"] != "GameModeType_PRACTICE":
+                    self.other_mode = True
+                    return
                 cache = season["season_cache"]
                 event = season["event_map"][str(cache["current_event_id"])]
                 session = event["session_map"][str(cache["current_session_id"])]
@@ -220,9 +314,12 @@ class GameLog:
                     layout = (scene["track_content_data"]["name"], scene["track_layout_name"])
                     if all(isinstance(part, str) and part for part in layout):
                         self.layout = layout
+                        self.single_practice = len(season["event_map"]) == len(event["session_map"]) == 1
                         self.submit("layout", layout)
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
-                return
+                pass
+            if not self.layout:
+                self._diagnose(_NO_TRACK)
 
     def consume(self, raw):
         line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
@@ -275,6 +372,10 @@ class GameLog:
                 layout = self.layout
                 self.reset_session()
                 self.restart_layout = layout
+            elif msg == "OnExitGamemode" and self.layout and self.single_practice:
+                # With a connected driver the timed cycle skips Restart Season.
+                # Only the next Practice in this single-session season can reuse the track.
+                self.restart_layout = self.layout
             elif msg.startswith("Start Server "):
                 self.submit("name", msg[len("Start Server ") :])
             elif hit := events.CONNECT.fullmatch(msg):
@@ -285,12 +386,10 @@ class GameLog:
                 self._model(events.key(hit[1]), hit[3], hit[2])
             elif hit := events.LEFT.match(msg) or events.DISCONNECT.search(msg):
                 cid = events.key(hit[1])
-                if cid in self.awaiting_verdict:
-                    self._diagnose("no live verdict before disconnect")
                 self._defer(cid)
                 self._remove(cid)
             elif msg == "Server updated: 0 players":
-                self._clear_assignments()
+                self._clear_assignments("no live verdict before disconnect")
         elif channel == "gameplay":
             if events.session_start(msg):
                 layout = self.restart_layout if msg == "TimeAttackRemote Practice created" else None
@@ -300,16 +399,8 @@ class GameLog:
                     self.submit("layout", layout)
             elif (hit := events.MODEL.fullmatch(msg)) and hit[1]:
                 self._model(events.key(hit[3]), hit[1], hit[2])
-            elif self.layout and (hit := events.LAP.match(msg)):
-                cid = events.key(hit[1])
-                if cid not in self.drivers:
-                    self._diagnose("missing driver")
-                    return False
-                if self.results and cid not in self.conflicts:
-                    ms = lap_to_ms(hit[2])
-                    if ms and 0 < ms < 1 << 63:
-                        self.candidates.setdefault(cid, deque(maxlen=_RECENT_LAPS)).append(ms)
-                self.awaiting_verdict[cid] = self.awaiting_verdict.get(cid, 0) + 1
-                if self.awaiting_verdict[cid] == 3:
-                    self._diagnose("missing verdict after three laps")
+            elif hit := events.LAP.match(msg):
+                ms = lap_to_ms(hit[2])
+                if ms and 0 < ms < 1 << 63:
+                    self._lap(events.key(hit[1]), ms)
         return False
