@@ -10,6 +10,7 @@ logs. "Apply config" = restart the process, which regenerates the payload from
 from __future__ import annotations
 
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -19,7 +20,7 @@ import time
 from pathlib import Path
 
 from . import live, steam_update
-from .leaderboard_log import GameLog
+from .leaderboard_log import GameLog, record_boundary
 from .practice_results import PracticeResults
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,8 @@ _TERM_TIMEOUT = 15.0
 _GROUP_EXIT_TIMEOUT = 5.0
 _RESTART_SETTLE_SECONDS = 1.0
 _MAX_LOG_READ = 256 * 1024
+_READ_CHUNK = 64 * 1024
+_PARTIAL_FLUSH_SECONDS = 0.25
 _KILL_SIGNAL = getattr(signal, "SIGKILL", signal.SIGTERM)
 
 _lock = threading.RLock()
@@ -73,6 +76,29 @@ def _write_stdout(data: bytes) -> None:
     sys.stdout.flush()
 
 
+def _read_output(stream):
+    """Read whatever is available, without waiting for a trailing newline."""
+    try:
+        fd = stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        fd = None
+    if fd is not None:
+        while True:
+            try:
+                readable, _, _ = select.select([fd], [], [], _PARTIAL_FLUSH_SECONDS)
+                break
+            except InterruptedError:
+                continue
+        if not readable:
+            return None  # idle partial line: let the caller flush it
+        try:
+            return os.read(fd, _READ_CHUNK)
+        except OSError:
+            return b""
+    read1 = getattr(stream, "read1", None) or stream.read
+    return read1(_READ_CHUNK)
+
+
 def _tee_output(
     proc: subprocess.Popen, log_file: Path, generation: int | None = None, reader=None, directory=None
 ) -> None:
@@ -81,15 +107,11 @@ def _tee_output(
     reader = reader or _new_reader()
     try:
         with open(log_file, "ab", buffering=0) as log_fh:
-            while True:
-                chunk = proc.stdout.readline()
-                if not chunk:
-                    break
-                if isinstance(chunk, str):
-                    chunk = chunk.encode("utf-8", errors="replace")
+
+            def emit(chunk):
                 try:
                     if reader.consume(chunk):
-                        continue
+                        return
                 except (ValueError, TypeError, RecursionError):
                     pass
                 log_fh.write(chunk)
@@ -98,6 +120,39 @@ def _tee_output(
                 except Exception:  # noqa: BLE001 - live data must never affect the server process
                     pass
                 _write_stdout(chunk)
+
+            pending = bytearray()
+            while True:
+                chunk = _read_output(proc.stdout)
+                if chunk is None:
+                    if pending:
+                        emit(bytes(pending) + b"\n")
+                        pending.clear()
+                    poll = getattr(proc, "poll", None)
+                    if poll is not None and poll() is not None:
+                        break
+                    continue
+                if not chunk:
+                    if pending:
+                        emit(bytes(pending) + b"\n")
+                    break
+                if isinstance(chunk, str):
+                    chunk = chunk.encode("utf-8", errors="replace")
+                pending.extend(chunk)
+                while pending:
+                    end = pending.find(b"\n")
+                    # The game sometimes writes a line without its newline. If the
+                    # next record starts right after it, keep both lines intact.
+                    prefix = bytes(pending[:end]) if end >= 0 else bytes(pending)
+                    split = record_boundary(prefix)
+                    if split is not None:
+                        emit(bytes(pending[:split]) + b"\n")
+                        del pending[:split]
+                        continue
+                    if end < 0:
+                        break
+                    emit(bytes(pending[: end + 1]))
+                    del pending[: end + 1]
     finally:
         reader.finish()
         if directory is not None:

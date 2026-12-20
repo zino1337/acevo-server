@@ -11,6 +11,7 @@ LEFT = re.compile(r"Removing disconnected remote_car " + CAR_ID + r"\b")
 DISCONNECT = re.compile(r"\[RemoteGameMode\]\[" + CAR_ID + r"\] disconnectCar\b")
 PLAYERS = re.compile(r"Server updated: (\d+) players\b")
 LAP = re.compile(r"New lap carId " + CAR_ID + r": (\d+:\d+\.\d+)")
+LEADERBOARD_LAP = re.compile(r"(?:\[Leaderboard\]:|Leaderboard:) lap (\d+) ms for (.+?)\s*$")
 
 
 def key(car_id):
