@@ -117,6 +117,15 @@ class RecordsTests(unittest.TestCase):
     def snapshot(self):
         return json.loads(self.board.snapshot[1])
 
+    def test_writer_reports_outcomes_once_without_driver_details(self):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            for ms in (62454, 63000, 62454, 61000):
+                self.board.submit("best", (*LAYOUT, "10001", "GT2", "Example Driver", ms), wait=True)
+        self.assertEqual(errors.getvalue().count("best saved and published"), 1)
+        self.assertEqual(errors.getvalue().count("existing best is equal or faster"), 1)
+        self.assertNotIn("10001", errors.getvalue())
+        self.assertNotIn("Example Driver", errors.getvalue())
+
     def test_discord_only_announces_a_committed_overall_record(self):
         hook = "https://discord.com/api/webhooks/123/example"
         self.board.submit("discord", {"url": hook, "announce_first": False}, wait=True)

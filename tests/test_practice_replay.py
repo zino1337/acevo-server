@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -95,6 +96,104 @@ class PracticeReplayTests(unittest.TestCase):
         self.assertEqual(len(self.saved), 2)
         self.assertEqual([d["car"] for d in live.snapshot()["drivers"] if d["car_id"] == CID.decode()], [""])
 
+    def test_split_leaderboard_header_publishes_immediately(self):
+        split = BLOCK.replace(b"[Leaderboard]: lines {", b"[Leaderboard]: \nlines {").replace(b"\n", b"\r\n")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP + split)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+        self.assertFalse(self.reader.diagnostics)
+
+    def test_complete_driver_record_does_not_wait_for_more_output(self):
+        complete = BLOCK.rstrip() + b"\n"
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + LAP + complete)
+        self.assertEqual([row[-1] for row in self.saved], [51351])
+        # A truncated second car must neither undo the first nor create another result.
+        replay(self.reader, b"lines {\n  car_id {\n    a: 12\n\n")
+        self.assertEqual([row[-1] for row in self.saved], [51351])
+        self.assertIn("malformed verdict", self.reader.diagnostics)
+
+    def test_issue_19_channel_headers_without_timestamp(self):
+        log = re.sub(rb"(?m)^\[[\d :.\-]+\] ", b"", SEASON + VEHICLE + ASSIGN + LAP + BLOCK)
+        replay(self.reader, log)
+        self.assertEqual(live.snapshot()["drivers"][0]["car"], KTM)
+        self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+
+    def collect_export(self, log, data):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = PracticeResults(tmp, self.reader.submit)
+            self.reader.results = results
+            replay(self.reader, SEASON + log)
+            before = list(self.saved)
+            lookup = model_lookup(metadata.build_metadata()["cars"])
+            for i in range(2):
+                (Path(tmp) / f"results_{i}.json").write_text(json.dumps(data))
+                results.collect(lookup, final=True)
+            self.reader.results = None
+            return before
+
+    def test_export_recovers_missing_malformed_or_late_verdict_once(self):
+        log = CURRENT.replace(ASSIGN, VEHICLE + ASSIGN)
+        for case in (
+            log.replace(BLOCK, b""),
+            log.replace(b"car_state {", b"car_state ?"),
+            log.replace(BLOCK, b"").replace(LEFT, LEFT + BLOCK),
+        ):
+            with self.subTest(case=case):
+                self.saved.clear()
+                before = self.collect_export(case, json.loads(TEMPLATE))
+                self.assertFalse(before)
+                self.assertEqual(self.saved, [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)])
+
+    def test_export_requires_matching_valid_best_and_live_assignment(self):
+        log = VEHICLE + ASSIGN + LAP + LEFT
+        for key, value in (
+            ("time_standings", []),
+            ("time_standings", [0]),
+            ("time_standings", [51350]),
+            ("time_standings", [51351.0]),
+            ("time_standings", [51351, 51351]),
+            ("driver_standings", [{"a": "30", "b": "41"}]),
+            ("car_standings", [{"car_id": {"a": "10", "b": "21"}}]),
+            ("track_layout_name", "West"),
+            ("session_type", "Race"),
+            ("is_completed", False),
+        ):
+            with self.subTest(key=key, value=value):
+                self.collect_export(log, dict(json.loads(TEMPLATE), **{key: value}))
+                self.assertFalse(self.saved)
+        for section, key, value in (
+            ("laps", "flags", 1),
+            ("laps", "time", 51350),
+            ("drivers", "player_id", "20002"),
+            ("cars", "model_displayname", "unknown"),
+        ):
+            data = json.loads(TEMPLATE)
+            data[section][0][key] = value
+            self.collect_export(log, data)
+            self.assertFalse(self.saved)
+        for changed in (
+            log.replace(LAP, b""),
+            log.replace(ASSIGN, b""),
+            log.replace(KTM.encode(), b"ks_other"),
+            log.replace(LEFT, VEHICLE.replace(KTM.encode(), b"ks_other") + LEFT),
+            log.replace(LEFT, ASSIGN.replace(b"10001", b"10002") + LEFT),
+            log.replace(b"00:51.351", b"00:51.350"),
+        ):
+            self.collect_export(changed, json.loads(TEMPLATE))
+            self.assertFalse(self.saved)
+
+    def test_export_only_recovers_an_improvement_and_never_resubmits_a_live_best(self):
+        log = VEHICLE + ASSIGN + LAP + BLOCK + LEFT
+        expected = [("Suzuka", "East", "10001", KTM, "Example Driver", 51351)]
+        before = self.collect_export(log, json.loads(TEMPLATE))
+        self.assertEqual(before, expected)
+        self.assertEqual(self.saved, expected)
+        self.saved.clear()
+        slower = (LAP + BLOCK).replace(b"51.351", b"52.351").replace(b"51351", b"52351")
+        faster_invalid = LAP.replace(b"51.351", b"50.351")
+        before = self.collect_export(VEHICLE + ASSIGN + slower + LAP + faster_invalid + LEFT, json.loads(TEMPLATE))
+        self.assertEqual([row[-1] for row in before], [52351])
+        self.assertEqual([row[-1] for row in self.saved], [52351, 51351])
+
     def test_vehicle_conflict_and_unrecognized_events_cannot_publish(self):
         for event in (
             VEHICLE + VEHICLE.replace(KTM.encode(), b"ks_other"),
@@ -165,6 +264,21 @@ class PracticeReplayTests(unittest.TestCase):
         )
         self.assertFalse(self.saved)
         self.assertFalse(self.reader.diagnostics)
+
+    def test_another_drivers_best_cannot_hide_missing_verdicts(self):
+        other = b"000000000000000b-0000000000000015"
+        join = (VEHICLE + ASSIGN).replace(CID, other).replace(b"10001", b"10002")
+        replay(self.reader, SEASON + VEHICLE + ASSIGN + join + (LAP.replace(CID, other) + BLOCK) * 4)
+        self.assertIn("missing verdict after three laps", self.reader.diagnostics)
+        self.assertEqual(self.errors.getvalue().count("missing verdict after three laps"), 1)
+        self.assertEqual([row[2] for row in self.saved], ["10001"])
+        self.assertNotIn("10002", self.errors.getvalue())
+
+    def test_single_lap_without_verdict_is_reported_at_disconnect(self):
+        replay(self.reader, SEASON + (VEHICLE + ASSIGN + LAP + LEFT) * 2)
+        self.assertFalse(self.saved)
+        self.assertEqual(self.errors.getvalue().count("no live verdict before disconnect"), 1)
+        self.assertNotIn("Example Driver", self.errors.getvalue())
 
     def test_missing_or_changed_native_fields_never_create_a_link(self):
         lookup = model_lookup(metadata.build_metadata()["cars"])

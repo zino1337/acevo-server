@@ -149,6 +149,7 @@ class Standings:
             self.ready.set_exception(exc)
             return
         self.ready.set_result(None)
+        reported = set()
         try:
             while True:
                 op, data, result = self.queue.get()
@@ -167,11 +168,18 @@ class Standings:
                             "SELECT MIN(lap_ms) FROM bests WHERE track=? AND layout=?", data[:2]
                         ).fetchone()[0]
                         announce = first if previous is None else data[-1] < previous
-                    if self._apply(db, op, data):
+                    changed = self._apply(db, op, data)
+                    if changed:
                         self._publish(db)
                         if announce:
                             track, layout, _, model, nick, lap = data
                             self.discord.announce(url, track, layout, nick, self._car_name(model), lap)
+                    if op == "layout":
+                        reported.clear()
+                    elif op == "best" and changed not in reported and data[2] and data[3].strip():
+                        outcome = "best saved and published" if changed else "existing best is equal or faster"
+                        print(f"Practice leaderboard: {outcome}.", file=sys.stderr)
+                        reported.add(changed)
                     if result is not None:
                         result.set_result(None)
                 except Exception as exc:

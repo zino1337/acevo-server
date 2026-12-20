@@ -217,7 +217,9 @@ class CatalogTests(unittest.TestCase):
                 .replace(b"b: 20\n", f"b: {20 + i}\n".encode())
                 .replace(b"51351", str(ms).encode())
             )
-            verdicts.append(lap + block)
+            # Stop exactly at the closing brace. No blank line, disconnect,
+            # session export or later log traffic should be needed to publish.
+            verdicts.append(lap + block.rstrip() + b"\n")
             expected.append((player, runtime, car["display_name"].partition(" - ")[0], ms))
         snapshot = get(api + "/api/server/live")
         self.assertEqual(snapshot["players"], len(expected))

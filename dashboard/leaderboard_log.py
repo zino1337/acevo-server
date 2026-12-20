@@ -1,19 +1,22 @@
 """Read native Practice verdicts from the dedicated server's existing stdout pipe."""
 
+from collections import deque
 import json
 import re
 import sys
 
 from . import assignments as events
+from .live import lap_to_ms
 
-_HEADER = re.compile(r"^\[[\d :.\-]+\] \[(\w+)\] \[(\w+)\] (.*)$")
+_HEADER = re.compile(r"^(?:\[[\d :.\-]+\] )?\[(\w+)\] \[(\w+)\] (.*)$")
 _FIELD = re.compile(r"([a-z_]+): (.+)")
 _MAX_BLOCK = 2 * 1024 * 1024
 _MAX_PENDING = 512
+_RECENT_LAPS = 128
 
 
 def _verdicts(lines):
-    """Read protobuf text by field path. Reject the entire message on broken nesting."""
+    """Read protobuf text by field path. Reject a driver's record on broken nesting."""
     path = []
     results = []
     fields = {}
@@ -69,26 +72,37 @@ class GameLog:
         self.models = {}
         self.observed = {}
         self.pending = {}
+        self.candidates = {}
         self.conflicts = set()
         self.diagnostics = {}
         self.readable = False
-        self.laps = 0
+        self.awaiting_verdict = {}
         self.results = None
         self.restart_layout = None
 
     def _defer(self, cid):
-        # A session export can arrive after disconnect. Keep only the immutable
-        # best, never the active assignment, and require a matching native lap.
-        if self.results and self.layout and cid in self.pending and cid in self.drivers and cid not in self.conflicts:
-            nick, player = self.drivers[cid]
-            self.results.defer(self.layout, cid, player, nick, self.pending[cid])
+        if not self.results or not self.layout or cid not in self.drivers or cid in self.conflicts:
+            return
+        nick, player = self.drivers[cid]
+        if cid in self.pending:
+            # The live verdict is authoritative, only the model is missing.
+            self.results.defer(self.layout, cid, player, nick, confirmed_ms=self.pending[cid])
+        elif cid in self.candidates and cid in self.models:
+            # A raw lap only identifies a possible match for the final standings.
+            model = self.models[cid][1]
+            best = self.observed.get((player, model), float("inf"))
+            times = frozenset(ms for ms in self.candidates[cid] if ms < best)
+            if times:
+                self.results.defer(self.layout, cid, player, nick, model=model, candidates=times)
 
     def _clear_assignments(self):
-        for cid in self.pending:
+        for cid in self.pending.keys() | self.candidates.keys():
             self._defer(cid)
         self.drivers.clear()
         self.models.clear()
         self.pending.clear()
+        self.candidates.clear()
+        self.awaiting_verdict.clear()
         self.conflicts.clear()
 
     def reset_session(self):
@@ -100,7 +114,6 @@ class GameLog:
         self.observed.clear()
         self.diagnostics.clear()
         self.readable = False
-        self.laps = 0
         self.submit("layout", None)
 
     def _diagnose(self, reason):
@@ -112,6 +125,8 @@ class GameLog:
         self.drivers.pop(cid, None)
         self.models.pop(cid, None)
         self.pending.pop(cid, None)
+        self.candidates.pop(cid, None)
+        self.awaiting_verdict.pop(cid, None)
         self.conflicts.discard(cid)
 
     def _assign(self, cid, name, player):
@@ -163,11 +178,11 @@ class GameLog:
             self._diagnose("incomplete verdict")
             return
         for cid, lap_ms in verdicts:
+            self.awaiting_verdict.pop(cid, None)
             if not lap_ms:
                 # The game emits empty best_personal_lap blocks before a valid lap.
                 continue
             self.readable = True
-            self.laps = 0
             if cid not in self.drivers and cid not in self.models:
                 self._diagnose("missing driver")
                 continue
@@ -218,9 +233,17 @@ class GameLog:
                     if not line:
                         self._finish_block()
                     else:
+                        if line == "lines {" and self.block:
+                            self._finish_block()
+                            self.block = []
                         self.size += len(line)
                         if self.size <= _MAX_BLOCK:
                             self.block.append(line.strip())
+                            # The native printer indents nested braces. Publish each
+                            # complete top-level driver without waiting for more stdout.
+                            if line == "}":
+                                self._finish_block()
+                                self.block = []
                         else:
                             self._diagnose("oversized verdict")
                             self.block = None
@@ -235,11 +258,13 @@ class GameLog:
         channel, level, msg = header.groups()
         self.debug = channel == "gameplay" and level in ("debug", "trace")
         if self.debug:
-            if msg == "[Leaderboard]: lines {":
-                self.block = ["lines {"]
-                self.size = 7
-            elif msg.startswith("[Leaderboard]:") and msg.strip() != "[Leaderboard]:" and self.layout:
-                self._diagnose("unrecognized verdict")
+            if msg.startswith("[Leaderboard]:"):
+                first = msg.removeprefix("[Leaderboard]:").strip()
+                if first in ("", "lines {"):
+                    self.block = [first] if first else []
+                    self.size = len(msg)
+                elif self.layout:
+                    self._diagnose("unrecognized verdict")
             return True
         if level != "info":
             return False
@@ -259,8 +284,11 @@ class GameLog:
             elif hit := events.VEHICLE.fullmatch(msg):
                 self._model(events.key(hit[1]), hit[3], hit[2])
             elif hit := events.LEFT.match(msg) or events.DISCONNECT.search(msg):
-                self._defer(events.key(hit[1]))
-                self._remove(events.key(hit[1]))
+                cid = events.key(hit[1])
+                if cid in self.awaiting_verdict:
+                    self._diagnose("no live verdict before disconnect")
+                self._defer(cid)
+                self._remove(cid)
             elif msg == "Server updated: 0 players":
                 self._clear_assignments()
         elif channel == "gameplay":
@@ -272,8 +300,16 @@ class GameLog:
                     self.submit("layout", layout)
             elif (hit := events.MODEL.fullmatch(msg)) and hit[1]:
                 self._model(events.key(hit[3]), hit[1], hit[2])
-            elif self.layout and events.LAP.match(msg):
-                self.laps += 1
-                if self.laps >= 3 and not any("verdict" in reason for reason in self.diagnostics):
+            elif self.layout and (hit := events.LAP.match(msg)):
+                cid = events.key(hit[1])
+                if cid not in self.drivers:
+                    self._diagnose("missing driver")
+                    return False
+                if self.results and cid not in self.conflicts:
+                    ms = lap_to_ms(hit[2])
+                    if ms and 0 < ms < 1 << 63:
+                        self.candidates.setdefault(cid, deque(maxlen=_RECENT_LAPS)).append(ms)
+                self.awaiting_verdict[cid] = self.awaiting_verdict.get(cid, 0) + 1
+                if self.awaiting_verdict[cid] == 3:
                     self._diagnose("missing verdict after three laps")
         return False
